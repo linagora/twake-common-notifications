@@ -4,6 +4,7 @@ import { createDb } from '@linagora/twake-node-server/postgres'
 import { pino } from 'pino'
 import postgres from 'postgres'
 import { loadConfig } from './config.ts'
+import { createRelay } from './events/outbox.ts'
 import { consumerAlive, consumerStats, startConsumer } from './infra/amqp.ts'
 import { assertRowLevelSecurity, migrate } from './infra/db.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
@@ -62,6 +63,18 @@ const sweeper = setInterval(() => {
     logger.error({ err: error }, 'the sweep failed')
   })
 }, SWEEP_EVERY_MS)
+const relay = createRelay({
+  db,
+  logger,
+  publish: (routingKey, event, messageId) =>
+    // One attempt: the relay holds its lock and transaction while it
+    // publishes, and its next run retries.
+    client.publish(config.NOTIFICATIONS_EXCHANGE, routingKey, event, {
+      messageId,
+      maxAttempts: 1
+    })
+})
+const stopRelay = relay.start(config.OUTBOX_POLL_MS)
 isAlive = consumerAlive(client, consumer)
 accepting = true
 logger.info(
@@ -72,6 +85,7 @@ logger.info(
 lifecycle.started(async () => {
   accepting = false
   clearInterval(sweeper)
+  await stopRelay()
   await client.close()
   await server.close()
   await sql.end()

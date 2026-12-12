@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   index,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -26,3 +28,13 @@ export const seenEvents = pgTable(
     index('seen_events_seen_at').on(table.seenAt)
   ]
 )
+
+// Events for other apps, written in the transaction of the change they tell,
+// then published in id order by the relay.
+export const outbox = pgTable('outbox', {
+  id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  event: jsonb().notNull(),
+  createdAt: timestamptz('created_at')
+    .notNull()
+    .default(sql`now()`)
+})
