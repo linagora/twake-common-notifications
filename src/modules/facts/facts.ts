@@ -85,6 +85,7 @@ function actorNicknameOf(event: Fact): string | undefined {
 }
 
 export const MAX_ORIGIN_REFS = 20
+const MAX_ACTION_LENGTH = 2048
 
 // What the notification shows of the fact. The object is required once a
 // recipient leads to a notification event.
@@ -97,7 +98,14 @@ const notified = z.looseObject({
     .optional(),
   origin_ref: key.optional(),
   actions: z
-    .array(z.looseObject({ id: key }))
+    .array(
+      z
+        .looseObject({ id: key })
+        .refine(
+          action => JSON.stringify(action).length <= MAX_ACTION_LENGTH,
+          `an action is longer than ${String(MAX_ACTION_LENGTH)} characters`
+        )
+    )
     .max(2)
     .optional()
 })
@@ -144,7 +152,9 @@ export function factHandler(deps: { db: Db; catalogue: Catalogue }) {
       const factAt = new Date(event.time ?? Date.now())
       const actor = actorOf(event)
       for (const { person, target } of targets) {
-        const offered = new Set(target.actions.map(action => action.id))
+        const labels = new Map(
+          target.actions.map(action => [action.id, action.label])
+        )
         const row = {
           orgId: event.twakeorg ?? null,
           userNickname: person.nickname,
@@ -163,9 +173,11 @@ export function factHandler(deps: { db: Db; catalogue: Catalogue }) {
           actorEmail: actor?.email ?? null,
           preview: preview ?? null,
           originRefs: originRef === undefined ? [] : [originRef],
-          actions: (data.data.actions ?? []).filter(action =>
-            offered.has(action.id)
-          ),
+          // Only the links its notification event offers, with their labels.
+          actions: (data.data.actions ?? []).flatMap(action => {
+            const label = labels.get(action.id)
+            return label === undefined ? [] : [{ ...action, label }]
+          }),
           // A clock ahead, or a wrong time, would hold the line at the top and
           // stop the next facts from changing it.
           lastFactAt: sql`least(${factAt.toISOString()}::timestamptz, now())`

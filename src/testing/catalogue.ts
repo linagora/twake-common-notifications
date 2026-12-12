@@ -17,7 +17,15 @@ export const projectEvents = {
       priority: 'normal',
       label: 'notifications.project.task.assigned.label',
       title: 'notifications.project.task.assigned.title',
-      redirect: TASK_ROUTE
+      redirect: TASK_ROUTE,
+      actions: [
+        {
+          id: 'accept',
+          label: 'notifications.actions.accept',
+          method: 'POST',
+          path: '/tasks/{id}/accept'
+        }
+      ]
     },
     {
       key: 'project.task.changed',

@@ -137,6 +137,29 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('facts on Postgres', () => {
     ])
   })
 
+  it('keeps the action links its event offers, with their labels', async () => {
+    const accept = { id: 'accept', method: 'POST', path: '/tasks/t1/accept' }
+    const other = { id: 'delete', method: 'DELETE', path: '/tasks/t1' }
+    await handle(fact({}, { actions: [accept, other] }))
+    const [row] = await owner<
+      { actions: unknown }[]
+    >`select actions from notifications`
+    expect(row?.actions).toEqual([
+      { ...accept, label: 'notifications.actions.accept' }
+    ])
+  })
+
+  it('dead letters an action too long to keep', async () => {
+    const accept = {
+      id: 'accept',
+      method: 'POST',
+      path: `/tasks/${'x'.repeat(2048)}/accept`
+    }
+    await expect(
+      handle(fact({}, { actions: [accept] }))
+    ).rejects.toBeInstanceOf(RejectedEventError)
+  })
+
   it('handles a fact once', async () => {
     const event = fact()
     expect(await handle(event)).toBe('notified')

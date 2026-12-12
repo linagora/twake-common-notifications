@@ -9,7 +9,7 @@
 - A fact whose `source` no manifest declares notifies nobody and is counted as `unknown_app`: `activity` also carries the facts of apps that declare no notification, so the message is acked, never dead lettered.
 - A notification groups the facts of one recipient, app, notification event and object: a new fact updates the line (count, last actor, preview, `origin_ref`) and makes it unread again, out of the archive. On a read line, the count and the `origin_ref` start again from that fact. A fact older than the last one applied changes nothing. A line keeps its last 20 `origin_ref`, each once.
 - A fact's time counts no later than its arrival, so a clock ahead cannot hold a line at the top.
-- A preview with a NUL character dead letters the fact.
+- A preview with a NUL character, or an action longer than 2048 characters, dead letters the fact.
 - A route the fact lacks a value for becomes `/`, the app itself.
 - A notification belongs to its person, whatever organization published the fact: rows are kept apart by person, not by organization. The fact's `twakeorg` is kept on the line.
 - A fact whose `source` is not `twake://<app>`, where `<app>` is the app its `type` names, is dead lettered, and so is a body that is not a CloudEvent.
