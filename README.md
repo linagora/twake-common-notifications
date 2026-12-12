@@ -11,4 +11,6 @@ cp .env.example .env
 npm run dev
 ```
 
+The routes are in [docs/api.md](docs/api.md), the events in [docs/events.md](docs/events.md) and the settings in [docs/configuration.md](docs/configuration.md).
+
 `npm run check` runs lint, format check, type check, tests and build. The database tests need a disposable Postgres in `TEST_DATABASE_URL` (a superuser URL).
