@@ -13,6 +13,12 @@ Every setting comes from the environment and is checked at startup. An invalid e
 - `DATABASE_MIGRATION_URL`: the role that owns the tables and migrates. `DATABASE_URL` when unset.
 - `MIGRATE_ON_START`: `true` by default. Migrations run under an advisory lock, so replicas can start together.
 - `DATABASE_POOL_MAX`: 10 by default.
+- `REGISTRY_APPS`: the apps whose manifests the service reads, as comma separated `slug=source` pairs, such as `project=twake://tasks,space=twake://space,chatng=twake://chat`. The source is pinned: a section that declares another source is refused, so an app never takes the facts of another, even when that one has no manifest. A slug and a source each appear once. Required unless `MANIFESTS_DIR` is set, and then it must not be.
+- `REGISTRY_URL`: the apps registry, `https://apps-registry.cozycloud.cc` by default. The service reads `GET <REGISTRY_URL>/registry/<slug>/<REGISTRY_CHANNEL>/latest`, with a 10 s timeout, no redirect and at most 1 MiB, and takes `manifest.twake_notifications`.
+- `REGISTRY_CHANNEL`: `stable` by default, or `beta` or `dev`.
+- `REGISTRY_REFRESH_SECONDS`: how often the manifests are read again, 300 by default. A registry that fails, a manifest that does not validate and a section whose source is not the pinned one keep the last valid manifest of that app. A 404, or a manifest without the section, means the app no longer declares notifications: its last valid manifest is dropped and the service logs a warning with the slug and the state `absent`. The state of each app is on `/metrics`.
+- `MANIFESTS_DIR`: the `*.webapp` files of a folder, read in place of the registry, for tests and the devbox. Each file keeps the source it declares, and the first file in name order that claims a source keeps it, the others being logged as errors. Required unless `REGISTRY_APPS` is set, and then it must not be.
+- The service consumes no fact before every app of `REGISTRY_APPS` has been read once, and retries every 5 s until then. It keeps the manifests in memory only.
 - `OUTBOX_POLL_MS`: how often the relay publishes, 500 by default.
 - `INBOX_RETENTION_HOURS`: how long a handled fact is remembered against redeliveries, 24 by default.
 - `HTTP_HOST`, `HTTP_PORT` (8080), `METRICS_PORT` (9464).

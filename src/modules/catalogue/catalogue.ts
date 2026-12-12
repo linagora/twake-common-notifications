@@ -6,6 +6,7 @@ export interface Logger {
 }
 
 export const SLUG = /^[a-z][a-z0-9-]*$/
+export const SOURCE = /^twake:\/\/[a-z][a-z0-9-]*$/
 
 // The twake_notifications section of an app's manifest (ADR 077), as far as
 // the service reads it. What it does not read is dropped, which keeps the
@@ -32,10 +33,7 @@ const actionPath = (path: string) =>
 
 const sectionSchema = z
   .object({
-    source: z
-      .string()
-      .max(100)
-      .regex(/^twake:\/\/[a-z][a-z0-9-]*$/),
+    source: z.string().max(100).regex(SOURCE),
     types: z
       .array(
         z.object({
@@ -140,6 +138,8 @@ export interface NotificationEvent {
 
 export interface Catalogue {
   eventOf(type: string, reason: string): NotificationEvent | undefined
+  /** Whether a manifest declares the source, even with nothing to notify. */
+  declares(source: string): boolean
 }
 
 /**
@@ -178,7 +178,10 @@ export function buildCatalogue(
       }
     }
   }
-  return { eventOf: (type, reason) => byFact.get(`${type} ${reason}`) }
+  return {
+    eventOf: (type, reason) => byFact.get(`${type} ${reason}`),
+    declares: source => owners.has(source)
+  }
 }
 
 function resolve(data: unknown, path: string): unknown {

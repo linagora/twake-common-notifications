@@ -3,8 +3,11 @@ import { loadConfig } from './config.ts'
 
 const base = {
   AMQP_URL: 'amqp://guest:guest@localhost:5672',
+  REGISTRY_APPS: 'project=twake://tasks',
   DATABASE_URL: 'postgres://serving:serving@localhost:5432/twake_notifications'
 }
+
+const withoutApps = { AMQP_URL: base.AMQP_URL, DATABASE_URL: base.DATABASE_URL }
 
 describe('loadConfig', () => {
   it('defaults to the topology of ADR 077', () => {
@@ -17,6 +20,63 @@ describe('loadConfig', () => {
     )
     expect(config.DATABASE_MIGRATION_URL).toBe(base.DATABASE_URL)
     expect(config.OUTBOX_POLL_MS).toBe(500)
+  })
+
+  it('reads the manifests from the apps registry, stable channel, by default', () => {
+    const config = loadConfig({
+      ...base,
+      REGISTRY_APPS:
+        'project=twake://tasks, drive=twake://drive,chatng=twake://chat'
+    })
+    expect(config.REGISTRY_URL).toBe('https://apps-registry.cozycloud.cc')
+    expect(config.REGISTRY_CHANNEL).toBe('stable')
+    expect(config.REGISTRY_APPS).toEqual([
+      { slug: 'project', source: 'twake://tasks' },
+      { slug: 'drive', source: 'twake://drive' },
+      { slug: 'chatng', source: 'twake://chat' }
+    ])
+    expect(config.REGISTRY_REFRESH_SECONDS).toBe(300)
+  })
+
+  it('reads the manifests of a folder instead', () => {
+    const config = loadConfig({ ...withoutApps, MANIFESTS_DIR: '/manifests' })
+    expect(config.MANIFESTS_DIR).toBe('/manifests')
+  })
+
+  it('needs the registry apps or a manifests folder, not both', () => {
+    expect(() => loadConfig(withoutApps)).toThrow(
+      /REGISTRY_APPS or MANIFESTS_DIR/
+    )
+    expect(() => loadConfig({ ...base, MANIFESTS_DIR: '/manifests' })).toThrow(
+      /REGISTRY_APPS or MANIFESTS_DIR/
+    )
+  })
+
+  it('refuses a registry app that is not a slug=source pair', () => {
+    for (const apps of [
+      'project=twake://tasks,../x=twake://x',
+      'project',
+      'project=',
+      'project=tasks',
+      'project=twake://Tasks',
+      'project=twake://tasks=x',
+      'project=twake://tasks,'
+    ]) {
+      expect(() => loadConfig({ ...base, REGISTRY_APPS: apps })).toThrow(
+        /REGISTRY_APPS/
+      )
+    }
+  })
+
+  it('refuses a slug or a source that two registry apps share', () => {
+    for (const apps of [
+      'project=twake://tasks,project=twake://other',
+      'project=twake://tasks,chatng=twake://tasks'
+    ]) {
+      expect(() => loadConfig({ ...base, REGISTRY_APPS: apps })).toThrow(
+        /REGISTRY_APPS/
+      )
+    }
   })
 
   it('lists every invalid key', () => {

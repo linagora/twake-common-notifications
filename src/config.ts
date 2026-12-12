@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SLUG, SOURCE } from './modules/catalogue/catalogue.ts'
 
 // Number('') is 0, so a blank value would pass as a count of zero.
 const count = (min: number) =>
@@ -9,6 +10,15 @@ const port = count(1).pipe(z.number().max(65535))
 // Charts often render an unset value as "", which should mean unset.
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess(value => (value === '' ? undefined : value), schema.optional())
+
+const pinnedApp = z
+  .string()
+  .transform(pair => pair.split('='))
+  .pipe(
+    z
+      .tuple([z.string().regex(SLUG), z.string().regex(SOURCE)])
+      .transform(([slug, source]) => ({ slug, source }))
+  )
 
 const flag = z.enum(['true', 'false']).transform(value => value === 'true')
 
@@ -33,6 +43,27 @@ const configSchema = z
     MIGRATE_ON_START: flag.default(true),
     DATABASE_POOL_MAX: count(2).default(10),
 
+    // Where the manifests come from (ADR 077): the apps registry, for the
+    // slug=source pairs in REGISTRY_APPS, or the *.webapp files of
+    // MANIFESTS_DIR. The pair pins the source an app may declare.
+    REGISTRY_URL: z
+      .url({ protocol: /^https?$/ })
+      .default('https://apps-registry.cozycloud.cc'),
+    REGISTRY_CHANNEL: z.enum(['stable', 'beta', 'dev']).default('stable'),
+    REGISTRY_APPS: optional(
+      z
+        .string()
+        .transform(list => list.split(',').map(pair => pair.trim()))
+        .pipe(z.array(pinnedApp).min(1).max(50))
+        .refine(
+          apps =>
+            new Set(apps.map(app => app.slug)).size === apps.length &&
+            new Set(apps.map(app => app.source)).size === apps.length,
+          'a slug and a source must each appear once'
+        )
+    ),
+    REGISTRY_REFRESH_SECONDS: count(1).default(300),
+    MANIFESTS_DIR: optional(z.string().min(1)),
     OUTBOX_POLL_MS: count(100).default(500),
     // How long a handled fact stays in the inbox, against redeliveries.
     INBOX_RETENTION_HOURS: count(1).default(24),
@@ -45,6 +76,16 @@ const configSchema = z
       .default('info')
   })
   .superRefine((env, ctx) => {
+    if (
+      (env.REGISTRY_APPS === undefined) ===
+      (env.MANIFESTS_DIR === undefined)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['REGISTRY_APPS'],
+        message: 'set exactly one of REGISTRY_APPS or MANIFESTS_DIR'
+      })
+    }
     if (env.NOTIFICATIONS_EXCHANGE === env.AMQP_EXCHANGE) {
       ctx.addIssue({
         code: 'custom',

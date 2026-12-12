@@ -5,6 +5,7 @@ import {
   type Db,
   type Tx
 } from '@linagora/twake-node-server/postgres'
+import { sql } from 'drizzle-orm'
 import type postgres from 'postgres'
 
 export type { Db, Tx }
@@ -12,6 +13,49 @@ export type { Db, Tx }
 export const migrationsFolder = fileURLToPath(
   new URL('../../drizzle', import.meta.url)
 )
+
+/**
+ * A person (ADR 077), as common settings names them: their nickname, which is
+ * their key, and their email. A notification belongs to a person, whatever
+ * organization published its fact.
+ */
+export interface Person {
+  nickname: string
+  email: string
+}
+
+/** The same person whatever the case. */
+export function personOf(nickname: string, email: string): Person {
+  return { nickname: nickname.toLowerCase(), email: email.toLowerCase() }
+}
+
+/**
+ * Runs `work` in one transaction that sees the rows of one person. A session
+ * that names no one sees no row.
+ */
+export function asPerson<T>(
+  db: Db,
+  person: Person,
+  work: (tx: Tx) => Promise<T>
+): Promise<T> {
+  return db.transaction(async tx => {
+    await tx.execute(
+      sql`select set_config('app.user_nickname', ${person.nickname}, true)`
+    )
+    return work(tx)
+  })
+}
+
+/**
+ * Runs `work` in one transaction that sees every row, for work done on behalf
+ * of no one: a fact, a read from an app, an account change, the purge.
+ */
+export function asService<T>(db: Db, work: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async tx => {
+    await tx.execute(sql`select set_config('app.service', 'on', true)`)
+    return work(tx)
+  })
+}
 
 // The owner of a table can lift its row level security, and a superuser or a
 // BYPASSRLS role always does.

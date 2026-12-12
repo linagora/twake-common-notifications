@@ -27,7 +27,13 @@ type Manifests = { slug: string; section: Section }[]
  * `invalid` a manifest that does not validate or claims another app's source,
  * `registry_error` a registry that did not answer.
  */
-export type ManifestState = 'loaded' | 'invalid' | 'absent' | 'registry_error'
+export const MANIFEST_STATES = [
+  'loaded',
+  'invalid',
+  'absent',
+  'registry_error'
+] as const
+export type ManifestState = (typeof MANIFEST_STATES)[number]
 
 type Note = (slug: string, state: ManifestState) => void
 
@@ -144,6 +150,18 @@ export interface ManifestStore extends Catalogue {
   states(): ReadonlyMap<string, ManifestState>
   /** Refreshes every `everyMs`; returns the function that stops it. */
   watch(everyMs: number): () => void
+}
+
+/** Waits for a first complete load, which the service needs before it consumes facts. */
+export async function loadManifests(
+  store: Pick<ManifestStore, 'refresh'>,
+  logger: Logger,
+  retryMs = 5_000
+): Promise<void> {
+  while (!(await store.refresh())) {
+    logger.warn({}, 'the manifests are not all read yet, trying again')
+    await new Promise(resolve => setTimeout(resolve, retryMs))
+  }
 }
 
 /**
@@ -286,6 +304,7 @@ export function createManifestStore(
 
   return {
     eventOf: (type, reason) => current.eventOf(type, reason),
+    declares: source => current.declares(source),
     states: () => states,
     refresh,
     watch

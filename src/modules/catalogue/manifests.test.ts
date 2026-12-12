@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { createManifestStore, loadManifestsDir } from './manifests.ts'
+import {
+  createManifestStore,
+  loadManifests,
+  loadManifestsDir
+} from './manifests.ts'
 
 function section(source: string, key: string) {
   const app = source.replace('twake://', '')
@@ -84,6 +88,7 @@ describe('the example manifests of twake-adr#12', () => {
         JSON.parse(readFileSync(join(folder, name), 'utf8')) as {
           slug: string
           twake_notifications: {
+            source: string
             events: {
               key: string
               facts: { type: string; reason: string }[]
@@ -107,6 +112,7 @@ describe('the example manifests of twake-adr#12', () => {
     const catalogue = loadManifestsDir(folder, logger)
     expect(errors).toEqual([])
     for (const { slug, twake_notifications } of examples) {
+      expect(catalogue.declares(twake_notifications.source)).toBe(true)
       expect(twake_notifications.events.length).toBeGreaterThan(0)
       for (const event of twake_notifications.events) {
         for (const { type, reason } of event.facts) {
@@ -149,6 +155,22 @@ describe('a manifest store on a folder', () => {
       promise = store.refresh()
     }).not.toThrow()
     await expect(promise).rejects.toThrow()
+  })
+})
+
+describe('loadManifests', () => {
+  it('tries again until every app has been read once', async () => {
+    const answers = [false, false, true]
+    let tries = 0
+    const waiting = loadManifests(
+      {
+        refresh: () => Promise.resolve(answers[tries++] ?? true)
+      },
+      logs().logger,
+      1
+    )
+    await waiting
+    expect(tries).toBe(3)
   })
 })
 
@@ -210,6 +232,7 @@ describe('the registry', () => {
     expect(registry.calls[0]?.init).toMatchObject({ redirect: 'error' })
     expect(registry.calls[0]?.init?.signal).toBeInstanceOf(AbortSignal)
     expect(manifests.eventOf(...DONE)?.key).toBe('project.a')
+    expect(manifests.declares('twake://tasks')).toBe(true)
   })
 
   it('refuses a slug that is not a slug', () => {

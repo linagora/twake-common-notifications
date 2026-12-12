@@ -2,15 +2,93 @@ import { sql } from 'drizzle-orm'
 import {
   bigint,
   index,
+  integer,
   jsonb,
+  pgPolicy,
   pgTable,
   primaryKey,
   text,
-  timestamp
+  timestamp,
+  uniqueIndex,
+  uuid,
+  type AnyPgColumn
 } from 'drizzle-orm/pg-core'
 
 const timestamptz = (name: string) =>
   timestamp(name, { withTimezone: true, mode: 'date' })
+
+const currentNickname = sql`current_setting('app.user_nickname', true)`
+
+// A request sees its caller's rows only, and a session that names no one sees
+// none. Work on behalf of no one, such as handling a fact, says so.
+const ownRows = (nickname: AnyPgColumn) => {
+  const own = sql`${nickname} = ${currentNickname} or current_setting('app.service', true) = 'on'`
+  return pgPolicy('own', { using: own, withCheck: own })
+}
+
+// One row per recipient, app, notification event and object: a new fact
+// updates it rather than adding a line to the panel.
+export const notifications = pgTable.withRLS(
+  'notifications',
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`gen_random_uuid()`),
+    // The organization of the fact, for its deletion. Not who sees the line.
+    orgId: text('org_id'),
+    userNickname: text('user_nickname').notNull(),
+    userEmail: text('user_email').notNull(),
+    app: text().notNull(),
+    // The CloudEvent source of its facts, such as twake://tasks for the
+    // project app: the read events of the app come from it.
+    source: text().notNull(),
+    event: text().notNull(),
+    objectType: text('object_type').notNull(),
+    objectId: text('object_id').notNull(),
+    object: jsonb().notNull(),
+    priority: text().notNull(),
+    title: text().notNull(),
+    redirect: text().notNull(),
+    actorNickname: text('actor_nickname'),
+    actorEmail: text('actor_email'),
+    count: integer().notNull().default(1),
+    preview: text(),
+    originRefs: text('origin_refs')
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
+    actions: jsonb()
+      .notNull()
+      .default(sql`'[]'`),
+    lastFactAt: timestamptz('last_fact_at').notNull(),
+    readAt: timestamptz('read_at'),
+    archivedAt: timestamptz('archived_at'),
+    createdAt: timestamptz('created_at')
+      .notNull()
+      .default(sql`now()`),
+    updatedAt: timestamptz('updated_at')
+      .notNull()
+      .default(sql`now()`)
+  },
+  table => [
+    uniqueIndex('notifications_group').on(
+      table.userNickname,
+      table.app,
+      table.event,
+      table.objectType,
+      table.objectId
+    ),
+    index('notifications_list').on(
+      table.userNickname,
+      table.lastFactAt,
+      table.id
+    ),
+    index('notifications_unread')
+      .on(table.userNickname)
+      .where(sql`${table.readAt} is null and ${table.archivedAt} is null`),
+    ownRows(table.userNickname)
+  ]
+)
 
 // The facts already handled, by CloudEvent source and id. Written in the
 // transaction of the fact's effects, so a redelivery finds it and does nothing.

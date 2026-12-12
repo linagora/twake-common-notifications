@@ -1,4 +1,8 @@
 import type { FastifyInstance } from 'fastify'
+import {
+  MANIFEST_STATES,
+  type ManifestState
+} from '../modules/catalogue/manifests.ts'
 import type { ConsumerStats } from './amqp.ts'
 
 function counter(
@@ -24,11 +28,25 @@ function gauge(name: string, help: string, value: number): string[] {
   ]
 }
 
+function manifestStates(states: ReadonlyMap<string, ManifestState>): string[] {
+  return [
+    '# HELP twake_notifications_manifest_state 1 for the state the manifest of an app was last read in, 0 for the others.',
+    '# TYPE twake_notifications_manifest_state gauge',
+    ...[...states].flatMap(([app, current]) =>
+      MANIFEST_STATES.map(
+        state =>
+          `twake_notifications_manifest_state{app="${app}",state="${state}"} ${state === current ? '1' : '0'}`
+      )
+    )
+  ]
+}
+
 export function registerMetrics(
   app: FastifyInstance,
   deps: {
     consumer: ConsumerStats
     outboxPending: () => Promise<number>
+    manifestStates: () => ReadonlyMap<string, ManifestState>
   }
 ): void {
   app.get('/metrics', async (_request, reply) => {
@@ -45,6 +63,7 @@ export function registerMetrics(
             'outcome',
             deps.consumer.outcomes
           ),
+          ...manifestStates(deps.manifestStates()),
           ...(pending === undefined
             ? []
             : gauge(

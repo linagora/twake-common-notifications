@@ -8,6 +8,10 @@ import { createRelay, pendingEvents } from './events/outbox.ts'
 import { consumerAlive, consumerStats, startConsumer } from './infra/amqp.ts'
 import { assertRowLevelSecurity, migrate } from './infra/db.ts'
 import { registerMetrics } from './infra/metrics.ts'
+import {
+  createManifestStore,
+  loadManifests
+} from './modules/catalogue/manifests.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
 
 const SHUTDOWN_DEADLINE_MS = 25_000
@@ -38,6 +42,16 @@ const { sql, db } = createDb(config.DATABASE_URL, {
 })
 await assertRowLevelSecurity(sql, logger)
 
+const catalogue = createManifestStore(
+  config.MANIFESTS_DIR === undefined
+    ? {
+        registryUrl: config.REGISTRY_URL,
+        channel: config.REGISTRY_CHANNEL,
+        apps: config.REGISTRY_APPS ?? []
+      }
+    : { dir: config.MANIFESTS_DIR },
+  logger
+)
 const consumer = consumerStats()
 let accepting = false
 let isAlive = () => true
@@ -50,15 +64,23 @@ const server = createServer({
 })
 await server.listen({ host: config.HTTP_HOST, port: config.HTTP_PORT })
 const metrics = createServer({ logger, isReady: () => Promise.resolve(true) })
-registerMetrics(metrics, { consumer, outboxPending: () => pendingEvents(db) })
+registerMetrics(metrics, {
+  consumer,
+  outboxPending: () => pendingEvents(db),
+  manifestStates: () => catalogue.states()
+})
 await metrics.listen({ host: config.HTTP_HOST, port: config.METRICS_PORT })
 
+// Facts are not consumed before the manifests are known: a fact of an app
+// whose manifest is not loaded yet would notify nobody.
+await loadManifests(catalogue, logger)
+const stopManifests = catalogue.watch(config.REGISTRY_REFRESH_SECONDS * 1000)
 const client = await startConsumer(config, logger, consumer, [
   {
     exchange: config.AMQP_EXCHANGE,
     routingKeys: ['#'],
     passive: true,
-    handle: factHandler({ db })
+    handle: factHandler({ db, catalogue })
   }
 ])
 const sweeper = setInterval(() => {
@@ -89,6 +111,7 @@ logger.info(
 lifecycle.started(async () => {
   accepting = false
   clearInterval(sweeper)
+  stopManifests()
   await stopRelay()
   await client.close()
   await Promise.all([server.close(), metrics.close()])
