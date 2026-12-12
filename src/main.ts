@@ -4,9 +4,10 @@ import { createDb } from '@linagora/twake-node-server/postgres'
 import { pino } from 'pino'
 import postgres from 'postgres'
 import { loadConfig } from './config.ts'
-import { createRelay } from './events/outbox.ts'
+import { createRelay, pendingEvents } from './events/outbox.ts'
 import { consumerAlive, consumerStats, startConsumer } from './infra/amqp.ts'
 import { assertRowLevelSecurity, migrate } from './infra/db.ts'
+import { registerMetrics } from './infra/metrics.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
 
 const SHUTDOWN_DEADLINE_MS = 25_000
@@ -48,6 +49,9 @@ const server = createServer({
   isAlive: () => isAlive()
 })
 await server.listen({ host: config.HTTP_HOST, port: config.HTTP_PORT })
+const metrics = createServer({ logger, isReady: () => Promise.resolve(true) })
+registerMetrics(metrics, { consumer, outboxPending: () => pendingEvents(db) })
+await metrics.listen({ host: config.HTTP_HOST, port: config.METRICS_PORT })
 
 const client = await startConsumer(config, logger, consumer, [
   {
@@ -87,7 +91,7 @@ lifecycle.started(async () => {
   clearInterval(sweeper)
   await stopRelay()
   await client.close()
-  await server.close()
+  await Promise.all([server.close(), metrics.close()])
   await sql.end()
   await Sentry.flush(2000)
 })
