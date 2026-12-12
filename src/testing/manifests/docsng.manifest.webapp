@@ -1,0 +1,309 @@
+{
+  "slug": "docsng",
+  "name": "Docs",
+  "twake_notifications": {
+    "source": "twake://docs",
+    "types": [
+      {
+        "type": "com.twake.docs.access.created.v2",
+        "reasons": [
+          "shared"
+        ],
+        "description": "A person got access to a document. The person gets reason shared, unless the access comes from a drive grant, which names no recipient.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "document"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000016",
+          "source": "twake://docs",
+          "type": "com.twake.docs.access.created.v2",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "document",
+              "id": "8f0e1d2c-0000-4000-8000-000000000040",
+              "title": "Quarterly report"
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "shared"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.docs.access.requested.v1",
+        "reasons": [
+          "access_requested"
+        ],
+        "description": "A person asked for access to a document. Its owners and admins get reason access_requested.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "document"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000018",
+          "source": "twake://docs",
+          "type": "com.twake.docs.access.requested.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "document",
+              "id": "8f0e1d2c-0000-4000-8000-000000000040",
+              "title": "Quarterly report"
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "access_requested"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.docs.mention.created.v1",
+        "reasons": [
+          "mentioned"
+        ],
+        "description": "A person was mentioned in a document or a comment, reason mentioned.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "document"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000017",
+          "source": "twake://docs",
+          "type": "com.twake.docs.mention.created.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "document",
+              "id": "8f0e1d2c-0000-4000-8000-000000000040",
+              "title": "Quarterly report"
+            },
+            "preview": "Bob, can you add the figures for December?",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "mentioned"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "key": "docsng.document.shared",
+        "facts": [
+          {
+            "type": "com.twake.docs.access.created.v2",
+            "reason": "shared"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.docsng.document.shared.label",
+        "title": "notifications.docsng.document.shared.title",
+        "redirect": "/docs/{object.id}/"
+      },
+      {
+        "key": "docsng.document.mentioned",
+        "facts": [
+          {
+            "type": "com.twake.docs.mention.created.v1",
+            "reason": "mentioned"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.docsng.document.mentioned.label",
+        "title": "notifications.docsng.document.mentioned.title",
+        "redirect": "/docs/{object.id}/"
+      },
+      {
+        "key": "docsng.access.requested",
+        "facts": [
+          {
+            "type": "com.twake.docs.access.requested.v1",
+            "reason": "access_requested"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.docsng.access.requested.label",
+        "title": "notifications.docsng.access.requested.title",
+        "redirect": "/docs/{object.id}/"
+      }
+    ]
+  },
+  "locales": {
+    "en": {
+      "twake_notifications": {
+        "notifications.docsng.access.requested.label": "Access requests to my documents",
+        "notifications.docsng.access.requested.title": "{actor} asks for access to {object}",
+        "notifications.docsng.document.mentioned.label": "Mentions",
+        "notifications.docsng.document.mentioned.title": "{actor} mentioned you in {object}",
+        "notifications.docsng.document.shared.label": "Documents shared with me",
+        "notifications.docsng.document.shared.title": "{actor} shared {object} with you"
+      }
+    }
+  }
+}

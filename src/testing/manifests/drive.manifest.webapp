@@ -1,0 +1,113 @@
+{
+  "slug": "drive",
+  "name": "Drive",
+  "twake_notifications": {
+    "source": "twake://drive",
+    "types": [
+      {
+        "type": "com.twake.drive.share.received.v1",
+        "reasons": [
+          "owner"
+        ],
+        "description": "A person received a sharing (file, folder or shared drive), reason owner, as cozy-stack names the owner of the receiving instance.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "sharing"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000015",
+          "source": "twake://drive",
+          "type": "com.twake.drive.share.received.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "data": {
+            "object": {
+              "type": "sharing",
+              "id": "c3d81f5a2b8e4f0d",
+              "title": "Research"
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "owner"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "key": "drive.share.received",
+        "facts": [
+          {
+            "type": "com.twake.drive.share.received.v1",
+            "reason": "owner"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.drive.share.received.label",
+        "description": "notifications.drive.share.received.description",
+        "title": "notifications.drive.share.received.title",
+        "redirect": "/#/sharings/with-me"
+      }
+    ]
+  },
+  "locales": {
+    "en": {
+      "twake_notifications": {
+        "notifications.drive.share.received.description": "Files, folders and shared drives",
+        "notifications.drive.share.received.label": "Shared with me",
+        "notifications.drive.share.received.title": "{object} was shared with you"
+      }
+    }
+  }
+}
