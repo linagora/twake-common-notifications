@@ -86,6 +86,13 @@ export const notifications = pgTable.withRLS(
     index('notifications_unread')
       .on(table.userNickname)
       .where(sql`${table.readAt} is null and ${table.archivedAt} is null`),
+    // What the purge looks for.
+    index('notifications_archived')
+      .on(table.archivedAt)
+      .where(sql`${table.archivedAt} is not null`),
+    index('notifications_untouched')
+      .on(table.updatedAt)
+      .where(sql`${table.archivedAt} is null`),
     ownRows(table.userNickname)
   ]
 )

@@ -13,9 +13,11 @@ import {
   loadManifests
 } from './modules/catalogue/manifests.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
+import { purgeNotifications } from './modules/notifications/purge.ts'
 
 const SHUTDOWN_DEADLINE_MS = 25_000
 const SWEEP_EVERY_MS = 60_000
+const PURGE_EVERY_MS = 3_600_000
 
 const config = loadConfig()
 const logger = pino({ level: config.LOG_LEVEL })
@@ -89,6 +91,16 @@ const sweeper = setInterval(() => {
     logger.error({ err: error }, 'the sweep failed')
   })
 }, SWEEP_EVERY_MS)
+const purger = setInterval(() => {
+  purgeNotifications(db).then(
+    purged => {
+      if (purged > 0) logger.info({ purged }, 'purged notifications')
+    },
+    (error: unknown) => {
+      logger.error({ err: error }, 'the purge failed')
+    }
+  )
+}, PURGE_EVERY_MS)
 const relay = createRelay({
   db,
   logger,
@@ -111,6 +123,7 @@ logger.info(
 lifecycle.started(async () => {
   accepting = false
   clearInterval(sweeper)
+  clearInterval(purger)
   stopManifests()
   await stopRelay()
   await client.close()
