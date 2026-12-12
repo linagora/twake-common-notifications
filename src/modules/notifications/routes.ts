@@ -1,0 +1,229 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
+import {
+  and,
+  count,
+  desc,
+  eq,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql
+} from 'drizzle-orm'
+import { z } from 'zod'
+import { asPerson, type Db, type Person } from '../../infra/db.ts'
+import { notifications } from '../../infra/schema.ts'
+
+/** The person of the token: its sub, their nickname, and its email (ADR 077). */
+export type Caller = Person
+
+// Row level security already keeps the caller to their rows; the filter
+// makes the plan use the person's index.
+const mine = (caller: Caller) => eq(notifications.userNickname, caller.nickname)
+
+export type Authenticate = (accessToken: string) => Promise<Caller | null>
+
+const BEARER = /^Bearer\s+(\S+)$/i
+
+const flag = z.enum(['true', 'false']).transform(value => value === 'true')
+
+// The last line of a page: its time and id, so lines of the same time keep
+// their order.
+const cursor = z.string().transform((value, ctx) => {
+  const [time, id] = Buffer.from(value, 'base64url').toString().split('|')
+  const at = new Date(time ?? '')
+  if (Number.isNaN(at.getTime()) || !z.uuid().safeParse(id).success) {
+    ctx.addIssue({ code: 'custom', message: 'must be a next_cursor' })
+    return z.NEVER
+  }
+  return { at, id: id as string }
+})
+
+const listQuery = z.strictObject({
+  app: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]*$/)
+    .optional(),
+  read: flag.optional(),
+  priority: z.literal('high').optional(),
+  archived: flag.default(false),
+  cursor: cursor.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30)
+})
+
+const idParams = z.object({ id: z.uuid() })
+
+type Row = typeof notifications.$inferSelect
+
+interface StoredAction {
+  id: string
+  label?: string
+}
+
+function serialize(row: Row) {
+  return {
+    id: row.id,
+    app: row.app,
+    event: row.event,
+    priority: row.priority,
+    title: row.title,
+    ...(row.actorNickname !== null &&
+      row.actorEmail !== null && {
+        actor: { nickname: row.actorNickname, email: row.actorEmail }
+      }),
+    object: row.object,
+    count: row.count,
+    ...(row.preview !== null && { preview: row.preview }),
+    redirect: row.redirect,
+    actions: (row.actions as StoredAction[]).map(({ id, label }) => ({
+      id,
+      label
+    })),
+    read_at: row.readAt?.toISOString() ?? null,
+    archived_at: row.archivedAt?.toISOString() ?? null,
+    created_at: row.createdAt.toISOString(),
+    updated_at: row.lastFactAt.toISOString()
+  }
+}
+
+function nextCursor(row: Row) {
+  return Buffer.from(`${row.lastFactAt.toISOString()}|${row.id}`).toString(
+    'base64url'
+  )
+}
+
+function badRequest(reply: FastifyReply, error: z.ZodError) {
+  return reply
+    .code(400)
+    .send({ error: 'invalid_request', message: z.prettifyError(error) })
+}
+
+export function registerNotificationRoutes(
+  app: FastifyInstance,
+  deps: { db: Db; authenticate: Authenticate }
+): void {
+  async function callerOf(request: FastifyRequest, reply: FastifyReply) {
+    const token = BEARER.exec(request.headers.authorization ?? '')?.[1]
+    const caller = token === undefined ? null : await deps.authenticate(token)
+    if (caller === null) {
+      await reply
+        .code(401)
+        .header('www-authenticate', 'Bearer')
+        .send({ error: 'unauthorized' })
+    }
+    return caller
+  }
+
+  app.get('/notifications', async (request, reply) => {
+    const caller = await callerOf(request, reply)
+    if (caller === null) return reply
+    const query = listQuery.safeParse(request.query)
+    if (!query.success) return badRequest(reply, query.error)
+    const { app: appSlug, read, priority, archived, limit } = query.data
+    const after = query.data.cursor
+    const rows = await asPerson(deps.db, caller, tx =>
+      tx
+        .select()
+        .from(notifications)
+        .where(
+          and(
+            mine(caller),
+            archived
+              ? isNotNull(notifications.archivedAt)
+              : isNull(notifications.archivedAt),
+            appSlug === undefined ? undefined : eq(notifications.app, appSlug),
+            read === undefined
+              ? undefined
+              : read
+                ? isNotNull(notifications.readAt)
+                : isNull(notifications.readAt),
+            priority === undefined
+              ? undefined
+              : eq(notifications.priority, priority),
+            after === undefined
+              ? undefined
+              : or(
+                  lt(notifications.lastFactAt, after.at),
+                  and(
+                    eq(notifications.lastFactAt, after.at),
+                    lt(notifications.id, after.id)
+                  )
+                )
+          )
+        )
+        .orderBy(desc(notifications.lastFactAt), desc(notifications.id))
+        .limit(limit + 1)
+    )
+    const page = rows.slice(0, limit)
+    const last = page.at(-1)
+    return reply.send({
+      items: page.map(serialize),
+      ...(rows.length > limit &&
+        last !== undefined && { next_cursor: nextCursor(last) })
+    })
+  })
+
+  app.get('/notifications/unread-count', async (request, reply) => {
+    const caller = await callerOf(request, reply)
+    if (caller === null) return reply
+    const [row] = await asPerson(deps.db, caller, tx =>
+      tx
+        .select({ count: count() })
+        .from(notifications)
+        .where(
+          and(
+            mine(caller),
+            isNull(notifications.readAt),
+            isNull(notifications.archivedAt)
+          )
+        )
+    )
+    return reply.send({ count: row?.count ?? 0 })
+  })
+
+  for (const state of ['read', 'unread', 'archive'] as const) {
+    app.post(`/notifications/:id/${state}`, async (request, reply) => {
+      const caller = await callerOf(request, reply)
+      if (caller === null) return reply
+      const params = idParams.safeParse(request.params)
+      if (!params.success) return reply.code(404).send({ error: 'not_found' })
+      const now = new Date()
+      const change =
+        state === 'read'
+          ? { readAt: now }
+          : state === 'archive'
+            ? // Archived again, a line keeps its first time, and its purge.
+              { archivedAt: sql`coalesce(${notifications.archivedAt}, now())` }
+            : { readAt: null }
+      const updated = await asPerson(deps.db, caller, tx =>
+        tx
+          .update(notifications)
+          .set(change)
+          .where(
+            and(
+              eq(notifications.id, params.data.id),
+              mine(caller),
+              // Read only moves forward: a second read keeps the first time.
+              state === 'read' ? isNull(notifications.readAt) : undefined
+            )
+          )
+          .returning({ id: notifications.id })
+      )
+      if (updated.length === 0 && state !== 'read') {
+        return reply.code(404).send({ error: 'not_found' })
+      }
+      if (updated.length === 0) {
+        const [exists] = await asPerson(deps.db, caller, tx =>
+          tx
+            .select({ id: notifications.id })
+            .from(notifications)
+            .where(and(eq(notifications.id, params.data.id), mine(caller)))
+        )
+        if (exists === undefined) {
+          return reply.code(404).send({ error: 'not_found' })
+        }
+      }
+      return reply.code(204).send()
+    })
+  }
+}
