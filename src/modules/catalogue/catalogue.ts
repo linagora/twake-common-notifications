@@ -14,6 +14,11 @@ export const SOURCE = /^twake:\/\/[a-z][a-z0-9-]*$/
 // outside.
 const text = (max: number) => z.string().min(1).max(max)
 const channel = z.object({ default: z.boolean() })
+const frequency = z.enum(['instant', 'daily'])
+const mailChannel = channel.extend({
+  frequencies: z.array(frequency).min(2).optional(),
+  default_frequency: frequency.optional()
+})
 
 // An action path is plain segments and whole {param} segments (the schema and
 // validator of ADR 077 say the same). A literal that is a dot segment or hides
@@ -56,9 +61,11 @@ const sectionSchema = z
             )
             .min(1)
             .max(50),
-          channels: z.object({ in_app: channel, mail: channel.optional() }),
+          channels: z.object({ in_app: channel, mail: mailChannel.optional() }),
           can_turn_off: z.boolean(),
           priority: z.enum(['normal', 'high']),
+          label: text(200),
+          description: text(1000).optional(),
           title: text(200),
           redirect: text(500).startsWith('/'),
           actions: z
@@ -136,8 +143,56 @@ export interface NotificationEvent {
   actions: { id: string; label: string }[]
 }
 
+export type Frequency = z.infer<typeof frequency>
+
+/** A notification event as the settings of its app show it. */
+export interface AppEvent {
+  key: string
+  label: string
+  description?: string
+  canTurnOff: boolean
+  priority: 'normal' | 'high'
+  channels: {
+    in_app: { default: boolean }
+    mail?: {
+      default: boolean
+      frequencies?: Frequency[]
+      defaultFrequency?: Frequency
+    }
+  }
+}
+
+function appEventOf(event: Section['events'][number]): AppEvent {
+  const mail = event.channels.mail
+  return {
+    key: event.key,
+    label: event.label,
+    ...(event.description !== undefined && {
+      description: event.description
+    }),
+    canTurnOff: event.can_turn_off,
+    priority: event.priority,
+    channels: {
+      in_app: { default: event.channels.in_app.default },
+      ...(mail !== undefined && {
+        mail: {
+          default: mail.default,
+          ...(mail.frequencies !== undefined && {
+            frequencies: mail.frequencies
+          }),
+          ...(mail.default_frequency !== undefined && {
+            defaultFrequency: mail.default_frequency
+          })
+        }
+      })
+    }
+  }
+}
+
 export interface Catalogue {
   eventOf(type: string, reason: string): NotificationEvent | undefined
+  /** The events of an app, in the order of its manifest; nothing for an unknown app. */
+  eventsOf(app: string): AppEvent[] | undefined
   /** Whether a manifest declares the source, even with nothing to notify. */
   declares(source: string): boolean
 }
@@ -153,6 +208,7 @@ export function buildCatalogue(
 ): Catalogue {
   const owners = new Map<string, string>()
   const byFact = new Map<string, NotificationEvent>()
+  const byApp = new Map<string, AppEvent[]>()
   for (const { slug, section } of manifests) {
     const owner = owners.get(section.source)
     if (owner !== undefined) {
@@ -163,6 +219,7 @@ export function buildCatalogue(
       continue
     }
     owners.set(section.source, slug)
+    byApp.set(slug, section.events.map(appEventOf))
     for (const event of section.events) {
       for (const fact of event.facts) {
         byFact.set(`${fact.type} ${fact.reason}`, {
@@ -180,6 +237,7 @@ export function buildCatalogue(
   }
   return {
     eventOf: (type, reason) => byFact.get(`${type} ${reason}`),
+    eventsOf: app => byApp.get(app),
     declares: source => owners.has(source)
   }
 }

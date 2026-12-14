@@ -89,6 +89,64 @@ describe('buildCatalogue', () => {
     ).toBeUndefined()
   })
 
+  it('lists the events of an app with their channels and choices', () => {
+    const daily = {
+      ...projectSection.events[0],
+      key: 'project.task.followed',
+      facts: [
+        { type: 'com.twake.tasks.task.commented.v1', reason: 'following' }
+      ],
+      channels: {
+        in_app: { default: false },
+        mail: {
+          default: true,
+          frequencies: ['instant', 'daily'],
+          default_frequency: 'daily'
+        }
+      },
+      can_turn_off: false,
+      priority: 'high',
+      description: 'notifications.project.task.followed.description'
+    }
+    const built = buildCatalogue(
+      [
+        {
+          slug: 'project',
+          section: section({
+            ...projectSection,
+            events: [...projectSection.events, daily]
+          })
+        }
+      ],
+      logs().logger
+    )
+    expect(built.eventsOf('project')).toEqual([
+      {
+        key: 'project.task.assigned',
+        label: 'notifications.project.task.assigned.label',
+        canTurnOff: true,
+        priority: 'normal',
+        channels: { in_app: { default: true }, mail: { default: true } }
+      },
+      {
+        key: 'project.task.followed',
+        label: 'notifications.project.task.assigned.label',
+        description: 'notifications.project.task.followed.description',
+        canTurnOff: false,
+        priority: 'high',
+        channels: {
+          in_app: { default: false },
+          mail: {
+            default: true,
+            frequencies: ['instant', 'daily'],
+            defaultFrequency: 'daily'
+          }
+        }
+      }
+    ])
+    expect(built.eventsOf('drive')).toBeUndefined()
+  })
+
   it('keeps the first manifest that claims a source and logs the other', () => {
     const { errors, logger } = logs()
     const copy = {
