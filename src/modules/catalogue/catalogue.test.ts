@@ -78,6 +78,56 @@ describe('buildCatalogue', () => {
     ).toBe('notifications.project.task.assigned.title_removed')
   })
 
+  it('gives the route an event declares for an action', () => {
+    const withAccept = {
+      ...projectSection,
+      events: [
+        {
+          ...projectSection.events[0],
+          actions: [
+            {
+              id: 'accept',
+              label: 'notifications.actions.accept',
+              method: 'POST',
+              path: '/tasks/{id}/accept'
+            }
+          ]
+        }
+      ]
+    }
+    const built = buildCatalogue(
+      [{ slug: 'project', section: section(withAccept) }],
+      logs().logger
+    )
+    expect(
+      built.actionOf('project', 'project.task.assigned', 'accept')
+    ).toEqual({
+      method: 'POST',
+      path: '/tasks/{id}/accept'
+    })
+    expect(built.actionOf('project', 'project.task.assigned', 'x')).toBe(
+      undefined
+    )
+    expect(built.actionOf('other', 'project.task.assigned', 'accept')).toBe(
+      undefined
+    )
+  })
+
+  it('refuses a path whose {param} is not a whole segment', () => {
+    const partial = {
+      ...projectSection,
+      events: [
+        {
+          ...projectSection.events[0],
+          actions: [
+            { id: 'a', label: 'l', method: 'POST', path: '/tasks/x{id}/accept' }
+          ]
+        }
+      ]
+    }
+    expect(parseSection(partial, 'project')).toHaveProperty('error')
+  })
+
   it('knows the sources the manifests declare', () => {
     expect(catalogue().declares('twake://tasks')).toBe(true)
     expect(catalogue().declares('twake://chat')).toBe(false)
