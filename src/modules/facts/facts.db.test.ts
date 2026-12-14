@@ -150,6 +150,27 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('facts on Postgres', () => {
     ])
   })
 
+  it('resets the action of a line when a new fact reaches it', async () => {
+    const accept = { id: 'accept', method: 'POST', path: '/tasks/t1/accept' }
+    await handle(fact({}, { actions: [accept] }))
+    await owner`update notifications set action_id = 'accept',
+      action_state = 'pending', action_code = 'x',
+      action_claim = gen_random_uuid(), action_attempts = 2,
+      action_next_at = now()`
+    await handle(fact({ time: '2026-12-10T09:05:00Z' }, { actions: [accept] }))
+    const [row] = await owner<Record<string, unknown>[]>`
+      select action_id, action_state, action_code, action_claim,
+        action_attempts, action_next_at from notifications`
+    expect(Object.values(row ?? { x: 1 })).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ])
+  })
+
   it('dead letters an action too long to keep', async () => {
     const accept = {
       id: 'accept',

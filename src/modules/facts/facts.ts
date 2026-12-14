@@ -284,6 +284,14 @@ export function factHandler(deps: {
               actorEmail: row.actorEmail,
               preview: row.preview,
               actions: row.actions,
+              // The new fact offers its links again: a call still under way
+              // no longer matches the line, and writes nothing.
+              actionId: null,
+              actionState: null,
+              actionCode: null,
+              actionClaim: null,
+              actionAttempts: null,
+              actionNextAt: null,
               // A fact on a read line starts the group again.
               count: sql`case when ${notifications.readAt} is null then ${notifications.count} + 1 else 1 end`,
               originRefs: sql`(${refs})[greatest(cardinality(${refs}) - ${sql.raw(String(MAX_ORIGIN_REFS))} + 1, 1):]`,

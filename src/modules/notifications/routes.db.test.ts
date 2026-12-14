@@ -124,7 +124,7 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
 
     const list = async (query = '', token = 'bob') =>
       (await call('GET', `/notifications${query}`, token)).json<{
-        items: { id: string; object: { id: string } }[]
+        items: { id: string; object: { id: string }; action?: object }[]
         next_cursor?: string
       }>()
 
@@ -153,6 +153,21 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
         archived_at: null,
         updated_at: '2026-12-10T10:00:00.000Z'
       })
+    })
+
+    it('shows the action once one ran, with its code when refused', async () => {
+      await notify('t1', '2026-12-10T09:00:00Z')
+      expect((await list()).items[0]).not.toHaveProperty('action')
+      await owner`update notifications set action_id = 'accept',
+        action_state = 'refused', action_code = 'already_member'`
+      expect((await list()).items[0]).toMatchObject({
+        action: { id: 'accept', state: 'refused', code: 'already_member' }
+      })
+      await owner`update notifications set action_state = 'done', action_code = null`
+      expect((await list()).items[0]).toMatchObject({
+        action: { id: 'accept', state: 'done' }
+      })
+      expect((await list()).items[0]?.action).not.toHaveProperty('code')
     })
 
     it('names the actor with what common settings told of them', async () => {

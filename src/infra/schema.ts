@@ -61,6 +61,18 @@ export const notifications = pgTable.withRLS(
     actions: jsonb()
       .notNull()
       .default(sql`'[]'`),
+    // The action the person took, and where its call to the app stands. All
+    // null until one is taken, and again when a new fact reaches the line.
+    actionId: text('action_id'),
+    actionState: text('action_state'),
+    actionCode: text('action_code'),
+    // Names the claim of the action: a call that ends later writes only while
+    // it still matches.
+    actionClaim: uuid('action_claim'),
+    actionAttempts: integer('action_attempts'),
+    // When the call is next due while pending; a call under way holds it
+    // ahead, so a crash lets another replica resume it.
+    actionNextAt: timestamptz('action_next_at'),
     lastFactAt: timestamptz('last_fact_at').notNull(),
     readAt: timestamptz('read_at'),
     archivedAt: timestamptz('archived_at'),
@@ -94,6 +106,10 @@ export const notifications = pgTable.withRLS(
     index('notifications_untouched')
       .on(table.updatedAt)
       .where(sql`${table.archivedAt} is null`),
+    // What the action poller looks for.
+    index('notifications_action_due')
+      .on(table.actionNextAt)
+      .where(sql`${table.actionState} = 'pending'`),
     ownRows(table.userNickname)
   ]
 )

@@ -126,6 +126,14 @@ function serialize(row: Row, names: Names) {
       id,
       label
     })),
+    ...(row.actionId !== null &&
+      row.actionState !== null && {
+        action: {
+          id: row.actionId,
+          state: row.actionState,
+          ...(row.actionCode !== null && { code: row.actionCode })
+        }
+      }),
     read_at: row.readAt?.toISOString() ?? null,
     archived_at: row.archivedAt?.toISOString() ?? null,
     created_at: row.createdAt.toISOString(),
