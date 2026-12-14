@@ -5,7 +5,7 @@
 - On `activity`, bound to `#`: every fact. The queue is a quorum queue with a delivery limit and its own dead letter exchange. Every replica consumes it.
 - A fact is handled once: its `(source, id)` is written in the transaction of its effects, and a redelivery is acked as a duplicate.
 - A person is named as common settings names them (ADR 077): `nickname` and `email` on a recipient, `twakeactornickname` and `twakeactor` for the actor. The nickname is the key; both are kept lowercased.
-- Each recipient with both whose `reason` leads to a notification event of the manifest of its app (the `twake_notifications` section) gets a notification, unless that event is off in the app by default. A recipient without them is skipped and counted. The actor is never notified of their own fact.
+- Each recipient with both whose `reason` leads to a notification event of the manifest of its app (the `twake_notifications` section) gets a notification when the event is on in the app for them: their own choice, else the manifest's default. An event that cannot be turned off always notifies. A recipient without them is skipped and counted. The actor is never notified of their own fact.
 - A fact whose `source` no manifest declares notifies nobody and is counted as `unknown_app`: `activity` also carries the facts of apps that declare no notification, so the message is acked, never dead lettered.
 - A notification groups the facts of one recipient, app, notification event and object: a new fact updates the line (count, last actor, preview, `origin_ref`) and makes it unread again, out of the archive. On a read line, the count and the `origin_ref` start again from that fact. A fact older than the last one applied changes nothing. A line keeps its last 20 `origin_ref`, each once.
 - A fact's time counts no later than its arrival, so a clock ahead cannot hold a line at the top.
@@ -19,7 +19,7 @@
 - A Matrix read receipt covers a room up to an event; the service only marks the notification of that exact event or `origin_ref`.
 - On `SETTINGS_EXCHANGE`: `user.settings.updated` of common settings. The service keeps, by `nickname`, the display name (or the first and last names) and the avatar, and shows them on the actor of a notification. An older `version` changes nothing; a message it cannot read is dropped.
 - On `AUTH_EXCHANGE`: `user.deleted`. On `B2B_EXCHANGE`: `domain.user.deleted`, `domain.organization.deleted`, `b2b.member.disabled`, `b2b.member.enabled` (ADR 059).
-  - A deleted person, by the uid ldap-rest gives as `userId`, their nickname, loses their notifications, and the service forgets their name and avatar. A deletion without it changes nothing.
+  - A deleted person, by the uid ldap-rest gives as `userId`, their nickname, loses their notifications and preferences, and the service forgets their name and avatar. A deletion without it changes nothing.
   - A deleted organization takes away the notifications of its facts.
   - A disabled member, by the uid ldap-rest gives as `username` (inferred from ldap-rest's rules, not checked on a real message), gets no notification until enabled again; an older enabling handled late leaves a newer disabling in place. Their existing notifications are kept.
 
@@ -27,6 +27,7 @@
 
 - On `notifications`, through a transactional outbox: the relay publishes the rows in id order, one replica at a time, with the type as routing key and the CloudEvent id as message id. A failed publish stops the run; the next run starts again from that row.
 - `com.twake.notifications.notification.read.v1`, when a person reads a notification and it was unread: `data.user` (`{ nickname, email }`), `data.app`, `data.object` (type and id), `data.read_at`, and `data.origin_ref`. A line that groups several facts gives one event per `origin_ref`, 20 at most; a line without one gives one event without it. Unread and archive are never published.
+- `com.twake.notifications.preferences.updated.v1`, when a person changes their preferences for an app: `data.user` (`{ nickname, email }`), `data.app`, and `data.preferences`, the whole set of the app with the defaults: one item per event and channel, with `enabled`, and `frequency` on a mail channel that offers a choice. An app that sends mails keeps a copy.
 
 ## Live
 
