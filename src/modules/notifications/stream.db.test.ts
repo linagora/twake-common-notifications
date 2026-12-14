@@ -6,6 +6,7 @@ import { testCatalogue } from '../../testing/catalogue.ts'
 import { ASSIGNEE, person, taskAssigned } from '../../testing/fixtures.ts'
 import { freshDatabase, TEST_DATABASE_URL } from '../../testing/postgres.ts'
 import { factHandler } from '../facts/facts.ts'
+import { AuthUnavailableError } from '../auth/introspection.ts'
 import { createLive } from '../live/live.ts'
 import { registerNotificationRoutes, type Caller } from './routes.ts'
 
@@ -21,6 +22,8 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
     const live = createLive()
     const catalogue = testCatalogue()
     const callers: Record<string, Caller> = {}
+    let failure: Error | null = null
+    let checks = 0
 
     beforeAll(async () => {
       database = await freshDatabase(TEST_DATABASE_URL ?? '')
@@ -36,9 +39,15 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
       registerNotificationRoutes(app, {
         db,
         live,
-        authenticate: token => Promise.resolve(callers[token] ?? null),
+        authenticate: token => {
+          checks++
+          return failure === null
+            ? Promise.resolve(callers[token] ?? null)
+            : Promise.reject(failure)
+        },
         maxStreams: 2,
-        heartbeatMs: 50
+        heartbeatMs: 50,
+        recheckMs: 150
       })
       base = await app.listen({ host: '127.0.0.1', port: 0 })
     })
@@ -53,6 +62,7 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
     beforeEach(async () => {
       await owner`delete from notifications`
       callers.bob = person(ASSIGNEE)
+      failure = null
     })
 
     const open = async (token = 'bob') => {
@@ -120,6 +130,37 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
       first.close()
       second.close()
     })
+
+    it('closes when the token is refused on a later check', async () => {
+      const stream = await open()
+      await stream.read('unread_count')
+      delete callers.bob
+      const text = await stream.read('never sent')
+      expect(text).toContain('unread_count')
+    }, 3000)
+
+    it('stays open while the token cannot be checked', async () => {
+      const stream = await open()
+      await stream.read('unread_count')
+      failure = new AuthUnavailableError('no answer')
+      const before = checks
+      await new Promise(resolve => setTimeout(resolve, 500))
+      expect(checks).toBeGreaterThan(before)
+      await factHandler({ db, catalogue, live })({
+        ...taskAssigned,
+        id: crypto.randomUUID()
+      })
+      await stream.read('data: {"count":1}')
+      stream.close()
+    })
+
+    it('closes when the check fails for another reason', async () => {
+      const stream = await open()
+      await stream.read('unread_count')
+      failure = new Error('a bug')
+      const text = await stream.read('never sent')
+      expect(text).toContain('unread_count')
+    }, 3000)
 
     it('closes when the token expires', async () => {
       callers.bob = {

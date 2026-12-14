@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { enqueue, type OutgoingEvent } from '../../events/outbox.ts'
 import { asPerson, type Db, type Person } from '../../infra/db.ts'
 import { notifications } from '../../infra/schema.ts'
+import { AuthUnavailableError } from '../auth/introspection.ts'
 import type { Live } from '../live/live.ts'
 import { namesOf } from '../people/people.ts'
 
@@ -28,11 +29,15 @@ export interface Caller extends Person {
 const mine = (caller: Caller) => eq(notifications.userNickname, caller.nickname)
 
 const HEARTBEAT_MS = 25_000
+const RECHECK_MS = 60_000
 const MAX_STREAMS = 5
 
 export type Authenticate = (accessToken: string) => Promise<Caller | null>
 
 const BEARER = /^Bearer\s+(\S+)$/i
+
+const tokenOf = (request: FastifyRequest) =>
+  BEARER.exec(request.headers.authorization ?? '')?.[1]
 
 /** The caller of a request, or null once it answered 401. */
 export function callerFrom(authenticate: Authenticate) {
@@ -40,8 +45,17 @@ export function callerFrom(authenticate: Authenticate) {
     request: FastifyRequest,
     reply: FastifyReply
   ): Promise<Caller | null> => {
-    const token = BEARER.exec(request.headers.authorization ?? '')?.[1]
-    const caller = token === undefined ? null : await authenticate(token)
+    const token = tokenOf(request)
+    let caller: Caller | null
+    try {
+      caller = token === undefined ? null : await authenticate(token)
+    } catch (error) {
+      // A 401 would make the client drop a token that may be good.
+      if (!(error instanceof AuthUnavailableError)) throw error
+      request.log.warn({ err: error }, 'the token could not be checked')
+      await reply.code(503).send({ error: 'unavailable' })
+      return null
+    }
     if (caller === null) {
       await reply
         .code(401)
@@ -164,6 +178,8 @@ export function registerNotificationRoutes(
     // Open streams a person may hold on this replica.
     maxStreams?: number
     heartbeatMs?: number
+    // How often a stream checks its token again, on a heartbeat.
+    recheckMs?: number
   }
 ): void {
   const callerOf = callerFrom(deps.authenticate)
@@ -242,6 +258,7 @@ export function registerNotificationRoutes(
 
   const maxStreams = deps.maxStreams ?? MAX_STREAMS
   const heartbeatMs = deps.heartbeatMs ?? HEARTBEAT_MS
+  const recheckMs = deps.recheckMs ?? RECHECK_MS
   const openBy = new Map<string, number>()
 
   // Live events tell what changed: the line as the list shows it, then the
@@ -290,10 +307,24 @@ export function registerNotificationRoutes(
         send('unread_count', { count: await unreadCount(caller) })
       })
     })
-    const heartbeat = setInterval(
-      () => raw.write(': heartbeat\n\n'),
-      heartbeatMs
-    )
+    // A revoked token ends the stream at the next check; an unreachable
+    // portal leaves it open, as it does a request.
+    const token = tokenOf(request)
+    let checkedAt = Date.now()
+    const heartbeat = setInterval(() => {
+      raw.write(': heartbeat\n\n')
+      if (token === undefined || Date.now() - checkedAt < recheckMs) return
+      checkedAt = Date.now()
+      deps.authenticate(token).then(
+        still => {
+          if (still === null) raw.end()
+        },
+        (error: unknown) => {
+          if (!(error instanceof AuthUnavailableError)) raw.end()
+          request.log.warn({ err: error }, 'the token could not be checked')
+        }
+      )
+    }, heartbeatMs)
     const expiry =
       caller.expiresAt === undefined
         ? undefined
