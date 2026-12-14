@@ -8,6 +8,8 @@
 - Each recipient with both whose `reason` leads to a notification event of the manifest of its app (the `twake_notifications` section) gets a notification when the event is on in the app for them: their own choice, else the manifest's default. An event that cannot be turned off always notifies. A recipient without them is skipped and counted. The actor is never notified of their own fact.
 - A fact whose `source` no manifest declares notifies nobody and is counted as `unknown_app`: `activity` also carries the facts of apps that declare no notification, so the message is acked, never dead lettered.
 - A notification groups the facts of one recipient, app, notification event and object: a new fact updates the line (count, last actor, preview, `origin_ref`) and makes it unread again, out of the archive. On a read line, the count and the `origin_ref` start again from that fact. A fact older than the last one applied changes nothing. A line keeps its last 20 `origin_ref`, each once.
+- Of the action links a fact carries (`data.actions`), a notification keeps only those whose `id`, `method` and `path` match an action the manifest declares for the notification event: same method, and a path that fits the declared template (see the API, Actions). The others are dropped, and the fact is still handled.
+- A fact on a line resets the action taken on it (see the API): the line offers its links again.
 - A fact's time counts no later than its arrival, so a clock ahead cannot hold a line at the top.
 - A preview with a NUL character, or an action longer than 2048 characters, dead letters the fact.
 - A route the fact lacks a value for becomes `/`, the app itself.
@@ -32,3 +34,4 @@
 ## Live
 
 - After each commit that makes a notification or changes its state, the service publishes `{ nickname, email, id, kind }` on `LIVE_EXCHANGE`, routing key `notification.changed`, once and without outbox. Each replica reads it on an exclusive queue of its own, capped at 1000 messages, and tells the streams of that person.
+- An action tells it when claimed, and again when the call to the app ends in `done`, `refused` or `failed`.
