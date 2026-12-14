@@ -73,6 +73,7 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
         db,
         live,
         authenticate: token => Promise.resolve(callers[token] ?? null),
+        perMinute: 1000,
         onClaimed: () => {
           claimed++
         }
@@ -207,6 +208,34 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
       const response = await run(id, 'decline')
       expect(response.statusCode).toBe(409)
       expect(response.json()).toEqual({ error: 'action_taken' })
+    })
+
+    it('limits the calls of a person for a minute, per replica', async () => {
+      const id = await notify()
+      let clock = Date.parse('2026-12-14T10:00:00Z')
+      const limited = Fastify()
+      registerActionRoute(limited, {
+        db,
+        authenticate: token => Promise.resolve(callers[token] ?? null),
+        perMinute: 2,
+        now: () => clock
+      })
+      const call = (token: string) =>
+        limited.inject({
+          method: 'POST',
+          url: `/notifications/${id}/actions/accept`,
+          headers: { authorization: `Bearer ${token}` }
+        })
+      expect((await call('bob')).statusCode).toBe(202)
+      expect((await call('bob')).statusCode).toBe(202)
+      const refused = await call('bob')
+      expect(refused.statusCode).toBe(429)
+      expect(refused.json()).toEqual({ error: 'too_many_requests' })
+      // Another person has their own count.
+      expect((await call('eve')).statusCode).toBe(404)
+      clock += 60_000
+      expect((await call('bob')).statusCode).toBe(202)
+      await limited.close()
     })
 
     it('gives one claim to two calls at once', async () => {

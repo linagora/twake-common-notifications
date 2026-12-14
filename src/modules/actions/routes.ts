@@ -16,6 +16,9 @@ import {
 } from '../notifications/routes.ts'
 import { namesOf } from '../people/people.ts'
 
+const PER_MINUTE = 10
+const WINDOW_MS = 60_000
+
 const params = z.object({ id: z.uuid(), action: z.string() })
 
 export function registerActionRoute(
@@ -26,17 +29,38 @@ export function registerActionRoute(
     live?: Live
     // Told after a claim commits, so the call to the app starts at once.
     onClaimed?: () => void
+    // Calls a person may make a minute on this replica.
+    perMinute?: number
+    now?: () => number
   }
 ): void {
   const callerOf = callerFrom(deps.authenticate)
+  const perMinute = deps.perMinute ?? PER_MINUTE
+  const now = deps.now ?? Date.now
+  const windows = new Map<string, { start: number; calls: number }>()
+
+  // A fixed window per person; a replica keeps its own count.
+  const allowed = (nickname: string) => {
+    const at = now()
+    for (const [key, window] of windows) {
+      if (at - window.start >= WINDOW_MS) windows.delete(key)
+    }
+    const window = windows.get(nickname) ?? { start: at, calls: 0 }
+    window.calls++
+    windows.set(nickname, window)
+    return window.calls <= perMinute
+  }
 
   app.post('/notifications/:id/actions/:action', async (request, reply) => {
     const caller = await callerOf(request, reply)
     if (caller === null) return reply
+    if (!allowed(caller.nickname)) {
+      return reply.code(429).send({ error: 'too_many_requests' })
+    }
     const parsed = params.safeParse(request.params)
     if (!parsed.success) return reply.code(404).send({ error: 'not_found' })
     const { id, action } = parsed.data
-    const now = new Date()
+    const readAt = new Date()
     const outcome = await asPerson(deps.db, caller, async tx => {
       // The lock makes a second call at once wait for the first one's claim.
       const [row] = await tx
@@ -60,14 +84,15 @@ export function registerActionRoute(
           actionClaim: sql`gen_random_uuid()`,
           actionAttempts: 0,
           actionNextAt: sql`now()`,
-          readAt: sql`coalesce(${notifications.readAt}, ${now.toISOString()}::timestamptz)`
+          readAt: sql`coalesce(${notifications.readAt}, ${readAt.toISOString()}::timestamptz)`
         })
         .where(and(eq(notifications.id, id), isNull(notifications.actionId)))
         .returning()
       if (claimed === undefined) return { error: 'action_taken' as const }
       deps.live?.tell(tx, { ...caller, id, kind: 'updated' })
       if (row.readAt === null) {
-        for (const event of readEvents(claimed, now)) await enqueue(tx, event)
+        for (const event of readEvents(claimed, readAt))
+          await enqueue(tx, event)
       }
       return { row: claimed, claimed: true }
     })
