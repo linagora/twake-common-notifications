@@ -17,11 +17,17 @@ import { notifications } from '../../infra/schema.ts'
 import type { Live } from '../live/live.ts'
 
 /** The person of the token: its sub, their nickname, and its email (ADR 077). */
-export type Caller = Person
+export interface Caller extends Person {
+  // When the token expires: a stream closes then.
+  expiresAt?: Date
+}
 
 // Row level security already keeps the caller to their rows; the filter
 // makes the plan use the person's index.
 const mine = (caller: Caller) => eq(notifications.userNickname, caller.nickname)
+
+const HEARTBEAT_MS = 25_000
+const MAX_STREAMS = 5
 
 export type Authenticate = (accessToken: string) => Promise<Caller | null>
 
@@ -123,7 +129,14 @@ function badRequest(reply: FastifyReply, error: z.ZodError) {
 
 export function registerNotificationRoutes(
   app: FastifyInstance,
-  deps: { db: Db; authenticate: Authenticate; live?: Live }
+  deps: {
+    db: Db
+    authenticate: Authenticate
+    live?: Live
+    // Open streams a person may hold on this replica.
+    maxStreams?: number
+    heartbeatMs?: number
+  }
 ): void {
   async function callerOf(request: FastifyRequest, reply: FastifyReply) {
     const token = BEARER.exec(request.headers.authorization ?? '')?.[1]
@@ -186,9 +199,7 @@ export function registerNotificationRoutes(
     })
   })
 
-  app.get('/notifications/unread-count', async (request, reply) => {
-    const caller = await callerOf(request, reply)
-    if (caller === null) return reply
+  const unreadCount = async (caller: Caller) => {
     const [row] = await asPerson(deps.db, caller, tx =>
       tx
         .select({ count: count() })
@@ -201,7 +212,84 @@ export function registerNotificationRoutes(
           )
         )
     )
-    return reply.send({ count: row?.count ?? 0 })
+    return row?.count ?? 0
+  }
+
+  app.get('/notifications/unread-count', async (request, reply) => {
+    const caller = await callerOf(request, reply)
+    if (caller === null) return reply
+    return reply.send({ count: await unreadCount(caller) })
+  })
+
+  const maxStreams = deps.maxStreams ?? MAX_STREAMS
+  const heartbeatMs = deps.heartbeatMs ?? HEARTBEAT_MS
+  const openBy = new Map<string, number>()
+
+  // Live events tell what changed: the line as the list shows it, then the
+  // count of the bell. A client refetches what it shows when it reconnects.
+  app.get('/stream', async (request, reply) => {
+    const caller = await callerOf(request, reply)
+    if (caller === null) return reply
+    const key = caller.nickname
+    const open = openBy.get(key) ?? 0
+    if (open >= maxStreams) {
+      return reply.code(429).send({ error: 'too_many_requests' })
+    }
+    openBy.set(key, open + 1)
+    reply.hijack()
+    const raw = reply.raw
+    raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-accel-buffering': 'no',
+      connection: 'keep-alive'
+    })
+    const send = (event: string, data: unknown) => {
+      raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+    }
+    // One write at a time, in the order the changes arrived.
+    let writing = Promise.resolve()
+    const queue = (work: () => Promise<void>) => {
+      writing = writing.then(work).catch((error: unknown) => {
+        request.log.warn({ err: error }, 'a live event was not sent')
+      })
+    }
+    queue(async () => {
+      send('unread_count', { count: await unreadCount(caller) })
+    })
+    const leave = deps.live?.listen(caller, message => {
+      queue(async () => {
+        const [row] = await asPerson(deps.db, caller, tx =>
+          tx
+            .select()
+            .from(notifications)
+            .where(and(eq(notifications.id, message.id), mine(caller)))
+        )
+        if (row === undefined) return
+        send(`notification.${message.kind}`, serialize(row))
+        send('unread_count', { count: await unreadCount(caller) })
+      })
+    })
+    const heartbeat = setInterval(
+      () => raw.write(': heartbeat\n\n'),
+      heartbeatMs
+    )
+    const expiry =
+      caller.expiresAt === undefined
+        ? undefined
+        : setTimeout(
+            () => raw.end(),
+            Math.max(0, caller.expiresAt.getTime() - Date.now())
+          )
+    raw.once('close', () => {
+      clearInterval(heartbeat)
+      clearTimeout(expiry)
+      leave?.()
+      const left = (openBy.get(key) ?? 1) - 1
+      if (left > 0) openBy.set(key, left)
+      else openBy.delete(key)
+    })
+    return reply
   })
 
   for (const state of ['read', 'unread', 'archive'] as const) {

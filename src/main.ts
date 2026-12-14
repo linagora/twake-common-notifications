@@ -13,6 +13,7 @@ import {
   createManifestStore,
   loadManifests
 } from './modules/catalogue/manifests.ts'
+import { createLive } from './modules/live/live.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
 import { purgeNotifications } from './modules/notifications/purge.ts'
 import { readHandler } from './modules/notifications/reads.ts'
@@ -56,6 +57,7 @@ const catalogue = createManifestStore(
     : { dir: config.MANIFESTS_DIR },
   logger
 )
+const live = createLive()
 const consumer = consumerStats()
 let accepting = false
 let isAlive = () => true
@@ -89,6 +91,7 @@ const client = await startConsumer(config, logger, consumer, [
     handle: factHandler({
       db,
       catalogue,
+      live,
       skipped: (app, count) => {
         skippedRecipients.set(app, (skippedRecipients.get(app) ?? 0) + count)
       }
@@ -99,7 +102,7 @@ const client = await startConsumer(config, logger, consumer, [
     exchange: config.NOTIFICATIONS_EXCHANGE,
     routingKeys: ['com.twake.*.*.read.v1'],
     passive: false,
-    handle: readHandler({ db })
+    handle: readHandler({ db, live })
   },
   ...accountSources(config, accountHandler({ db, logger }))
 ])
@@ -131,6 +134,7 @@ const relay = createRelay({
     })
 })
 const stopRelay = relay.start(config.OUTBOX_POLL_MS)
+await live.connect(client, config.LIVE_EXCHANGE, logger)
 isAlive = consumerAlive(client, consumer)
 accepting = true
 logger.info(

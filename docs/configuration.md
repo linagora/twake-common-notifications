@@ -6,6 +6,7 @@ Every setting comes from the environment and is checked at startup. An invalid e
 - `AMQP_EXCHANGE`: the exchange of the facts, `activity` by default. The service checks it exists and never declares it.
 - `NOTIFICATIONS_EXCHANGE`: the exchange the service publishes on, `notifications` by default. It must differ from `AMQP_EXCHANGE`.
 - `AMQP_QUEUE`: the service's quorum queue, `twake-common-notifications` by default.
+- `LIVE_EXCHANGE`: the service's own exchange for live updates between its replicas, `twake-common-notifications.live` by default. Each replica binds an exclusive queue to it.
 - `AMQP_DEAD_LETTER_EXCHANGE`: `<queue>.dlx` by default.
 - `AMQP_PREFETCH`: messages each replica handles at once, 20 by default.
 - `AMQP_DELIVERY_LIMIT`: redeliveries before a message is dead lettered, 20 by default.

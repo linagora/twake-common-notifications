@@ -30,6 +30,8 @@ const configSchema = z
     // declares and publishes on.
     NOTIFICATIONS_EXCHANGE: z.string().min(1).default('notifications'),
     AMQP_QUEUE: z.string().min(1).default('twake-common-notifications'),
+    // The service's own exchange for live updates between its replicas.
+    LIVE_EXCHANGE: z.string().min(1).default('twake-common-notifications.live'),
     AMQP_DEAD_LETTER_EXCHANGE: optional(z.string().min(1)),
     AMQP_PREFETCH: count(1).default(20),
     // Failures retry in the process, so a redelivery means a crash or a
@@ -100,6 +102,7 @@ const configSchema = z
     const seen = new Set([
       env.AMQP_EXCHANGE,
       env.NOTIFICATIONS_EXCHANGE,
+      env.LIVE_EXCHANGE,
       env.AMQP_DEAD_LETTER_EXCHANGE ?? `${env.AMQP_QUEUE}.dlx`
     ])
     for (const key of ['AUTH_EXCHANGE', 'B2B_EXCHANGE'] as const) {

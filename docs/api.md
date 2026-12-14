@@ -10,6 +10,7 @@ These routes are written and tested, and not served yet: they wait for the check
 - `GET /notifications/unread-count`: unread lines out of the archive.
 - `POST /notifications/:id/read`: sets the read time only when empty. `204`, or `404` when the notification is not the caller's.
 - `POST /notifications/:id/unread`, `POST /notifications/:id/archive`: `204` or `404`.
+- `GET /stream`: Server-Sent Events, read with `fetch` so the token goes in `Authorization`. It sends `unread_count` (`{ "count": n }`) at once, then on each change of one of the caller's notifications `notification.created` or `notification.updated` (the line as `GET /notifications` shows it) followed by `unread_count`. A `: heartbeat` comment every 25 s. `Cache-Control: no-store` and `X-Accel-Buffering: no`. It closes when the token expires. A person holds at most 5 streams on a replica, `429` beyond. Purged lines send nothing; a client refetches what it shows when it reconnects.
 
 Lines archived for 30 days, and the others no fact reached for 90 days, are deleted every hour, in batches, by one replica at a time. The age of a line is the time the service got its last fact, whatever time the fact says. Archived again, a line keeps its first archive time.
 

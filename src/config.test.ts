@@ -20,6 +20,7 @@ describe('loadConfig', () => {
     )
     expect(config.DATABASE_MIGRATION_URL).toBe(base.DATABASE_URL)
     expect(config.OUTBOX_POLL_MS).toBe(500)
+    expect(config.LIVE_EXCHANGE).toBe('twake-common-notifications.live')
   })
 
   it('reads the manifests from the apps registry, stable channel, by default', () => {
