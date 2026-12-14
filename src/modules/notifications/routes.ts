@@ -15,6 +15,7 @@ import { enqueue, type OutgoingEvent } from '../../events/outbox.ts'
 import { asPerson, type Db, type Person } from '../../infra/db.ts'
 import { notifications } from '../../infra/schema.ts'
 import type { Live } from '../live/live.ts'
+import { namesOf } from '../people/people.ts'
 
 /** The person of the token: its sub, their nickname, and its email (ADR 077). */
 export interface Caller extends Person {
@@ -68,7 +69,9 @@ interface StoredAction {
   label?: string
 }
 
-function serialize(row: Row) {
+type Names = Awaited<ReturnType<typeof namesOf>>
+
+function serialize(row: Row, names: Names) {
   return {
     id: row.id,
     app: row.app,
@@ -77,7 +80,11 @@ function serialize(row: Row) {
     title: row.title,
     ...(row.actorNickname !== null &&
       row.actorEmail !== null && {
-        actor: { nickname: row.actorNickname, email: row.actorEmail }
+        actor: {
+          nickname: row.actorNickname,
+          email: row.actorEmail,
+          ...names.get(row.actorNickname)
+        }
       }),
     object: row.object,
     count: row.count,
@@ -114,6 +121,9 @@ function readEvents(row: Row, readAt: Date): OutgoingEvent[] {
     }
   }))
 }
+
+const actorsOf = (rows: Row[]) =>
+  rows.flatMap(row => (row.actorNickname === null ? [] : [row.actorNickname]))
 
 function nextCursor(row: Row) {
   return Buffer.from(`${row.lastFactAt.toISOString()}|${row.id}`).toString(
@@ -191,9 +201,10 @@ export function registerNotificationRoutes(
         .limit(limit + 1)
     )
     const page = rows.slice(0, limit)
+    const names = await namesOf(deps.db, actorsOf(page))
     const last = page.at(-1)
     return reply.send({
-      items: page.map(serialize),
+      items: page.map(row => serialize(row, names)),
       ...(rows.length > limit &&
         last !== undefined && { next_cursor: nextCursor(last) })
     })
@@ -266,7 +277,8 @@ export function registerNotificationRoutes(
             .where(and(eq(notifications.id, message.id), mine(caller)))
         )
         if (row === undefined) return
-        send(`notification.${message.kind}`, serialize(row))
+        const names = await namesOf(deps.db, actorsOf([row]))
+        send(`notification.${message.kind}`, serialize(row, names))
         send('unread_count', { count: await unreadCount(caller) })
       })
     })

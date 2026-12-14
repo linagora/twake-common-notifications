@@ -12,6 +12,7 @@ import {
 import { freshDatabase, TEST_DATABASE_URL } from '../../testing/postgres.ts'
 import { factHandler } from '../facts/facts.ts'
 import { createLive } from '../live/live.ts'
+import { settingsHandler } from '../people/people.ts'
 import { registerNotificationRoutes, type Caller } from './routes.ts'
 
 const callers: Record<string, Caller> = {
@@ -152,6 +153,27 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
         archived_at: null,
         updated_at: '2026-12-10T10:00:00.000Z'
       })
+    })
+
+    it('names the actor with what common settings told of them', async () => {
+      await settingsHandler({ db })({
+        nickname: 'alice',
+        version: 1,
+        payload: {
+          display_name: 'Alice Martin',
+          avatar: 'https://example.com/alice.png'
+        }
+      })
+      await notify('t1', '2026-12-10T09:00:00Z')
+      const [first] = (await list()).items
+      expect(first).toMatchObject({
+        actor: {
+          ...ACTOR,
+          name: 'Alice Martin',
+          avatar_url: 'https://example.com/alice.png'
+        }
+      })
+      await owner`delete from people`
     })
 
     it('shows nothing to another person, even with the same email', async () => {

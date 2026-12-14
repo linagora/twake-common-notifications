@@ -41,6 +41,9 @@ const configSchema = z
     // (B2C) and b2b; unset, the service follows none.
     AUTH_EXCHANGE: optional(z.string().min(1)),
     B2B_EXCHANGE: optional(z.string().min(1)),
+    // Where common settings publishes user.settings.updated, usually settings;
+    // unset, the panel shows no name or avatar.
+    SETTINGS_EXCHANGE: optional(z.string().min(1)),
 
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     // The owner of the tables, which migrates. Unset, DATABASE_URL migrates,
@@ -105,7 +108,11 @@ const configSchema = z
       env.LIVE_EXCHANGE,
       env.AMQP_DEAD_LETTER_EXCHANGE ?? `${env.AMQP_QUEUE}.dlx`
     ])
-    for (const key of ['AUTH_EXCHANGE', 'B2B_EXCHANGE'] as const) {
+    for (const key of [
+      'AUTH_EXCHANGE',
+      'B2B_EXCHANGE',
+      'SETTINGS_EXCHANGE'
+    ] as const) {
       const exchange = env[key]
       if (exchange === undefined) continue
       if (seen.has(exchange)) {

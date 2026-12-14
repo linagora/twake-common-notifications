@@ -22,6 +22,7 @@ Every setting comes from the environment and is checked at startup. An invalid e
 - The service consumes no fact before every app of `REGISTRY_APPS` has been read once, and retries every 5 s until then. It keeps the manifests in memory only.
 - `OUTBOX_POLL_MS`: how often the relay publishes, 500 by default.
 - `AUTH_EXCHANGE`, `B2B_EXCHANGE`: where ldap-rest announces deleted and disabled accounts, usually `auth` and `b2b`. The service checks they exist. Unset, it follows none. Each must differ from the other exchanges.
+- `SETTINGS_EXCHANGE`: where common settings publishes `user.settings.updated`, usually `settings`. The service checks it exists. Unset, the panel shows no name or avatar.
 - `INBOX_RETENTION_HOURS`: how long a handled fact is remembered against redeliveries, 24 by default.
 - `HTTP_HOST`, `HTTP_PORT` (8080), `METRICS_PORT` (9464).
 - `LOG_LEVEL`: `info` by default.

@@ -17,8 +17,9 @@
 - The AMQP `user-id` is not checked yet: `@linagora/rabbitmq-client` does not pass it on.
 - On `notifications`, which the service declares, bound to `com.twake.*.*.read.v1`: the apps' read events, `com.twake.<app>.<object>.read.v1` with `data.user` (`{ nickname, email }`), `data.read_at`, and `data.origin_ref` or `data.object`. They mark read the person's unread notifications of the same source whose last fact is not after `read_at`, and whose last `origin_ref` is that one, or that are of that object; nothing is published back. The read of an older `origin_ref` of a line leaves it unread (provisional, ADR 077). The service's own `notification.read`, which the binding also brings, is dropped by its source. A read that names neither is dead lettered.
 - A Matrix read receipt covers a room up to an event; the service only marks the notification of that exact event or `origin_ref`.
+- On `SETTINGS_EXCHANGE`: `user.settings.updated` of common settings. The service keeps, by `nickname`, the display name (or the first and last names) and the avatar, and shows them on the actor of a notification. An older `version` changes nothing; a message it cannot read is dropped.
 - On `AUTH_EXCHANGE`: `user.deleted`. On `B2B_EXCHANGE`: `domain.user.deleted`, `domain.organization.deleted`, `b2b.member.disabled`, `b2b.member.enabled` (ADR 059).
-  - A deleted person, by the uid ldap-rest gives as `userId`, their nickname, loses their notifications. A deletion without it changes nothing.
+  - A deleted person, by the uid ldap-rest gives as `userId`, their nickname, loses their notifications, and the service forgets their name and avatar. A deletion without it changes nothing.
   - A deleted organization takes away the notifications of its facts.
   - A disabled member, by the uid ldap-rest gives as `username` (inferred from ldap-rest's rules, not checked on a real message), gets no notification until enabled again; an older enabling handled late leaves a newer disabling in place. Their existing notifications are kept.
 

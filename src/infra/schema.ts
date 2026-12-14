@@ -140,3 +140,12 @@ export const disabledMembers = pgTable(
     index('disabled_members_person').on(table.userNickname)
   ]
 )
+
+// The names and avatars of user.settings.updated, by nickname, to show the
+// actor of a notification. Read for anyone, so no row level security.
+export const people = pgTable('people', {
+  nickname: text().primaryKey(),
+  name: text(),
+  avatarUrl: text('avatar_url'),
+  version: integer().notNull()
+})

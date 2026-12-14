@@ -72,6 +72,7 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('accounts on Postgres', () => {
     await notify('acme123')
     await notify('other456')
     await notify(undefined)
+    await owner`insert into people (nickname, name, version) values ('bob', 'Bob', 1)`
     expect(
       await accounts()('domain.user.deleted', {
         userId: 'Bob',
@@ -79,6 +80,7 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('accounts on Postgres', () => {
       })
     ).toBe('applied')
     expect(await orgs()).toEqual([])
+    expect(await owner`select nickname from people`).toEqual([])
   })
 
   it('skips a deleted account without userId', async () => {

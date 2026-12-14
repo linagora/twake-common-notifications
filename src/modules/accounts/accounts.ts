@@ -4,7 +4,7 @@ import type { Config } from '../../config.ts'
 import { RejectedEventError } from '../../events/errors.ts'
 import type { Source } from '../../infra/amqp.ts'
 import { asService, type Db } from '../../infra/db.ts'
-import { disabledMembers, notifications } from '../../infra/schema.ts'
+import { disabledMembers, notifications, people } from '../../infra/schema.ts'
 
 // The keys the service binds to follow people and organizations (ADR 059).
 export const ACCOUNT_KEYS = {
@@ -98,6 +98,7 @@ export function accountHandler(deps: {
           await tx
             .delete(disabledMembers)
             .where(eq(disabledMembers.userNickname, nickname))
+          await tx.delete(people).where(eq(people.nickname, nickname))
         })
         return 'applied'
       }

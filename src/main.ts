@@ -14,6 +14,7 @@ import {
   loadManifests
 } from './modules/catalogue/manifests.ts'
 import { createLive } from './modules/live/live.ts'
+import { settingsHandler } from './modules/people/people.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
 import { purgeNotifications } from './modules/notifications/purge.ts'
 import { readHandler } from './modules/notifications/reads.ts'
@@ -104,7 +105,18 @@ const client = await startConsumer(config, logger, consumer, [
     passive: false,
     handle: readHandler({ db, live })
   },
-  ...accountSources(config, accountHandler({ db, logger }))
+  ...accountSources(config, accountHandler({ db, logger })),
+  ...(config.SETTINGS_EXCHANGE === undefined
+    ? []
+    : [
+        {
+          // Common settings owns it.
+          exchange: config.SETTINGS_EXCHANGE,
+          routingKeys: ['user.settings.updated'] as const,
+          passive: true,
+          handle: settingsHandler({ db })
+        }
+      ])
 ])
 const sweeper = setInterval(() => {
   const before = new Date(Date.now() - config.INBOX_RETENTION_HOURS * 3_600_000)
