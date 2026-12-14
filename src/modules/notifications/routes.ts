@@ -11,6 +11,7 @@ import {
   sql
 } from 'drizzle-orm'
 import { z } from 'zod'
+import { enqueue, type OutgoingEvent } from '../../events/outbox.ts'
 import { asPerson, type Db, type Person } from '../../infra/db.ts'
 import { notifications } from '../../infra/schema.ts'
 
@@ -84,6 +85,27 @@ function serialize(row: Row) {
     created_at: row.createdAt.toISOString(),
     updated_at: row.lastFactAt.toISOString()
   }
+}
+
+// One event per fact grouped in the line, so the app marks each of its own
+// notifications read; one without origin_ref when the app keeps no list.
+function readEvents(row: Row, readAt: Date): OutgoingEvent[] {
+  const refs = row.originRefs.length > 0 ? row.originRefs : [undefined]
+  return refs.map(originRef => ({
+    specversion: '1.0',
+    id: crypto.randomUUID(),
+    source: 'twake://notifications',
+    type: 'com.twake.notifications.notification.read.v1',
+    time: readAt.toISOString(),
+    ...(row.orgId !== null && { twakeorg: row.orgId }),
+    data: {
+      user: { nickname: row.userNickname, email: row.userEmail },
+      app: row.app,
+      ...(originRef !== undefined && { origin_ref: originRef }),
+      object: { type: row.objectType, id: row.objectId },
+      read_at: readAt.toISOString()
+    }
+  }))
 }
 
 function nextCursor(row: Row) {
@@ -195,8 +217,8 @@ export function registerNotificationRoutes(
             ? // Archived again, a line keeps its first time, and its purge.
               { archivedAt: sql`coalesce(${notifications.archivedAt}, now())` }
             : { readAt: null }
-      const updated = await asPerson(deps.db, caller, tx =>
-        tx
+      const updated = await asPerson(deps.db, caller, async tx => {
+        const rows = await tx
           .update(notifications)
           .set(change)
           .where(
@@ -207,8 +229,13 @@ export function registerNotificationRoutes(
               state === 'read' ? isNull(notifications.readAt) : undefined
             )
           )
-          .returning({ id: notifications.id })
-      )
+          .returning()
+        // Only a read that changed something is told to the app of origin.
+        for (const row of state === 'read' ? rows : []) {
+          for (const event of readEvents(row, now)) await enqueue(tx, event)
+        }
+        return rows
+      })
       if (updated.length === 0 && state !== 'read') {
         return reply.code(404).send({ error: 'not_found' })
       }

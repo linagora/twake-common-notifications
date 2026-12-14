@@ -19,4 +19,4 @@
 ## Published
 
 - On `notifications`, through a transactional outbox: the relay publishes the rows in id order, one replica at a time, with the type as routing key and the CloudEvent id as message id. A failed publish stops the run; the next run starts again from that row.
-- Nothing is published yet.
+- `com.twake.notifications.notification.read.v1`, when a person reads a notification and it was unread: `data.user` (`{ nickname, email }`), `data.app`, `data.object` (type and id), `data.read_at`, and `data.origin_ref`. A line that groups several facts gives one event per `origin_ref`, 20 at most; a line without one gives one event without it. Unread and archive are never published.

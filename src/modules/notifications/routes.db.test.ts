@@ -56,6 +56,36 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
 
     beforeEach(async () => {
       await owner`delete from notifications`
+      await owner`delete from outbox`
+    })
+
+    const outbox = async () =>
+      (
+        await owner<{ event: Record<string, unknown> }[]>`
+          select event from outbox order by id`
+      ).map(row => row.event)
+
+    it('tells the app of origin once when a notification is read', async () => {
+      await notify('t1', '2026-12-10T09:00:00Z')
+      const [first] = (await list()).items
+      await call('POST', `/notifications/${first?.id ?? ''}/read`)
+      await call('POST', `/notifications/${first?.id ?? ''}/read`)
+      await call('POST', `/notifications/${first?.id ?? ''}/unread`)
+      await call('POST', `/notifications/${first?.id ?? ''}/archive`)
+      const events = await outbox()
+      expect(events).toHaveLength(1)
+      expect(events[0]).toMatchObject({
+        specversion: '1.0',
+        source: 'twake://notifications',
+        type: 'com.twake.notifications.notification.read.v1',
+        twakeorg: 'acme123',
+        data: {
+          user: ASSIGNEE,
+          app: 'project',
+          origin_ref: taskAssigned.data.origin_ref,
+          object: { type: 'task', id: 't1' }
+        }
+      })
     })
 
     const notify = (objectId: string, time: string) =>
