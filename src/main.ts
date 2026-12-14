@@ -7,7 +7,9 @@ import { loadConfig } from './config.ts'
 import { createRelay, pendingEvents } from './events/outbox.ts'
 import { consumerAlive, consumerStats, startConsumer } from './infra/amqp.ts'
 import { assertRowLevelSecurity, migrate } from './infra/db.ts'
+import { registerApi } from './infra/api.ts'
 import { registerMetrics } from './infra/metrics.ts'
+import { introspectingAuthenticate } from './modules/auth/introspection.ts'
 import { accountHandler, accountSources } from './modules/accounts/accounts.ts'
 import {
   createManifestStore,
@@ -69,6 +71,30 @@ const server = createServer({
     accepting && consumer.isSubscribed() && (await sql`select 1`).length === 1,
   isAlive: () => isAlive()
 })
+if (
+  config.OIDC_INTROSPECTION_URL !== undefined &&
+  config.OIDC_USERINFO_URL !== undefined &&
+  config.OIDC_CLIENT_ID !== undefined &&
+  config.OIDC_CLIENT_SECRET !== undefined
+) {
+  await registerApi(server, {
+    db,
+    catalogue,
+    live,
+    authenticate: introspectingAuthenticate({
+      introspectionUrl: config.OIDC_INTROSPECTION_URL,
+      userinfoUrl: config.OIDC_USERINFO_URL,
+      clientId: config.OIDC_CLIENT_ID,
+      clientSecret: config.OIDC_CLIENT_SECRET,
+      cacheTtlMs: config.TOKEN_CACHE_SECONDS * 1000,
+      logger
+    }),
+    recheckMs: config.TOKEN_CACHE_SECONDS * 1000,
+    origins: config.CORS_ORIGINS
+  })
+} else {
+  logger.warn('no OIDC client is set: the notification routes are not served')
+}
 await server.listen({ host: config.HTTP_HOST, port: config.HTTP_PORT })
 const metrics = createServer({ logger, isReady: () => Promise.resolve(true) })
 const skippedRecipients = new Map<string, number>()

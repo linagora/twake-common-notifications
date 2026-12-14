@@ -274,6 +274,10 @@ export function registerNotificationRoutes(
     openBy.set(key, open + 1)
     reply.hijack()
     const raw = reply.raw
+    // The headers hooks set, such as CORS, would be lost with the hijack.
+    for (const [name, value] of Object.entries(reply.getHeaders())) {
+      if (value !== undefined) raw.setHeader(name, value)
+    }
     raw.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-store',

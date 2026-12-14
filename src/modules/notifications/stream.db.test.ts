@@ -5,10 +5,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { testCatalogue } from '../../testing/catalogue.ts'
 import { ASSIGNEE, person, taskAssigned } from '../../testing/fixtures.ts'
 import { freshDatabase, TEST_DATABASE_URL } from '../../testing/postgres.ts'
+import { registerCors } from '../../infra/cors.ts'
 import { factHandler } from '../facts/facts.ts'
 import { AuthUnavailableError } from '../auth/introspection.ts'
 import { createLive } from '../live/live.ts'
 import { registerNotificationRoutes, type Caller } from './routes.ts'
+
+const APP_ORIGIN = 'https://space.example.com'
 
 describe.skipIf(TEST_DATABASE_URL === undefined)(
   'the stream on Postgres',
@@ -36,6 +39,7 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
         poolMax: 1
       }))
       app = Fastify()
+      registerCors(app, [APP_ORIGIN])
       registerNotificationRoutes(app, {
         db,
         live,
@@ -113,6 +117,19 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
       const stream = await open()
       expect(await stream.read(': heartbeat')).toContain(': heartbeat')
       stream.close()
+    })
+
+    it('lets the page of an app read the stream', async () => {
+      const controller = new AbortController()
+      const response = await fetch(`${base}/stream`, {
+        headers: { authorization: 'Bearer bob', origin: APP_ORIGIN },
+        signal: controller.signal
+      })
+      expect(response.headers.get('access-control-allow-origin')).toBe(
+        APP_ORIGIN
+      )
+      expect(response.headers.get('vary')).toBe('Origin')
+      controller.abort()
     })
 
     it('refuses a caller without a valid token', async () => {

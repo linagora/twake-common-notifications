@@ -86,6 +86,55 @@ describe('loadConfig', () => {
     )
   })
 
+  const oidc = {
+    OIDC_INTROSPECTION_URL: 'https://auth.example.com/oauth2/introspect',
+    OIDC_USERINFO_URL: 'https://auth.example.com/oauth2/userinfo',
+    OIDC_CLIENT_ID: 'twake-common-notifications',
+    OIDC_CLIENT_SECRET: 'not-a-real-secret'
+  }
+
+  it('reads the client that checks the tokens, and the apps origins', () => {
+    const config = loadConfig({
+      ...base,
+      ...oidc,
+      CORS_ORIGINS: 'https://space.example.com, https://*.example.com'
+    })
+    expect(config.OIDC_CLIENT_ID).toBe('twake-common-notifications')
+    expect(config.TOKEN_CACHE_SECONDS).toBe(60)
+    expect(config.CORS_ORIGINS).toEqual([
+      'https://space.example.com',
+      'https://*.example.com'
+    ])
+  })
+
+  it('keeps a token for 60 seconds at most', () => {
+    expect(
+      loadConfig({ ...base, TOKEN_CACHE_SECONDS: '60' }).TOKEN_CACHE_SECONDS
+    ).toBe(60)
+    expect(() => loadConfig({ ...base, TOKEN_CACHE_SECONDS: '61' })).toThrow(
+      /TOKEN_CACHE_SECONDS/
+    )
+  })
+
+  it('serves no route without the client, and no origin by default', () => {
+    const config = loadConfig(base)
+    expect(config.OIDC_INTROSPECTION_URL).toBeUndefined()
+    expect(config.CORS_ORIGINS).toEqual([])
+  })
+
+  it('refuses part of the client', () => {
+    const { OIDC_CLIENT_SECRET: _secret, ...partial } = oidc
+    expect(() => loadConfig({ ...base, ...partial })).toThrow(
+      /OIDC_CLIENT_SECRET/
+    )
+  })
+
+  it('refuses an origin without its scheme', () => {
+    expect(() =>
+      loadConfig({ ...base, CORS_ORIGINS: 'space.example.com' })
+    ).toThrow(/CORS_ORIGINS/)
+  })
+
   it('reads a blank optional value as unset', () => {
     const config = loadConfig({ ...base, AMQP_DEAD_LETTER_EXCHANGE: '' })
     expect(config.AMQP_DEAD_LETTER_EXCHANGE).toBe(
