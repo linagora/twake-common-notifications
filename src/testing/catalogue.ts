@@ -38,6 +38,25 @@ export const projectEvents = {
       label: 'notifications.project.task.changed.label',
       title: 'notifications.project.task.changed.title',
       redirect: TASK_ROUTE
+    },
+    {
+      key: 'project.task.mentioned',
+      facts: [
+        { type: 'com.twake.tasks.task.commented.v1', reason: 'mentioned' }
+      ],
+      channels: {
+        in_app: { default: true },
+        mail: {
+          default: true,
+          frequencies: ['instant', 'daily'],
+          default_frequency: 'instant'
+        }
+      },
+      can_turn_off: false,
+      priority: 'high',
+      label: 'notifications.project.task.mentioned.label',
+      title: 'notifications.project.task.mentioned.title',
+      redirect: TASK_ROUTE
     }
   ]
 }

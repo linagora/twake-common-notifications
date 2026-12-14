@@ -34,6 +34,24 @@ export type Authenticate = (accessToken: string) => Promise<Caller | null>
 
 const BEARER = /^Bearer\s+(\S+)$/i
 
+/** The caller of a request, or null once it answered 401. */
+export function callerFrom(authenticate: Authenticate) {
+  return async (
+    request: FastifyRequest,
+    reply: FastifyReply
+  ): Promise<Caller | null> => {
+    const token = BEARER.exec(request.headers.authorization ?? '')?.[1]
+    const caller = token === undefined ? null : await authenticate(token)
+    if (caller === null) {
+      await reply
+        .code(401)
+        .header('www-authenticate', 'Bearer')
+        .send({ error: 'unauthorized' })
+    }
+    return caller
+  }
+}
+
 const flag = z.enum(['true', 'false']).transform(value => value === 'true')
 
 // The last line of a page: its time and id, so lines of the same time keep
@@ -148,17 +166,7 @@ export function registerNotificationRoutes(
     heartbeatMs?: number
   }
 ): void {
-  async function callerOf(request: FastifyRequest, reply: FastifyReply) {
-    const token = BEARER.exec(request.headers.authorization ?? '')?.[1]
-    const caller = token === undefined ? null : await deps.authenticate(token)
-    if (caller === null) {
-      await reply
-        .code(401)
-        .header('www-authenticate', 'Bearer')
-        .send({ error: 'unauthorized' })
-    }
-    return caller
-  }
+  const callerOf = callerFrom(deps.authenticate)
 
   app.get('/notifications', async (request, reply) => {
     const caller = await callerOf(request, reply)
