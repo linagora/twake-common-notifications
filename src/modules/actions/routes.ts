@@ -28,7 +28,7 @@ export function registerActionRoute(
     authenticate: Authenticate
     live?: Live
     // Told after a claim commits, so the call to the app starts at once.
-    onClaimed?: () => void
+    onClaimed?: (() => void) | undefined
     // Calls a person may make a minute on this replica.
     perMinute?: number
     now?: () => number

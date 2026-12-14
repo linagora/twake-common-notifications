@@ -15,6 +15,7 @@ import {
   createManifestStore,
   loadManifests
 } from './modules/catalogue/manifests.ts'
+import { createActionRunner } from './modules/actions/runner.ts'
 import { createLive } from './modules/live/live.ts'
 import { settingsHandler } from './modules/people/people.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
@@ -62,6 +63,13 @@ const catalogue = createManifestStore(
 )
 const live = createLive()
 const consumer = consumerStats()
+const actions = createActionRunner({
+  db,
+  apis: config.APP_APIS,
+  catalogue,
+  live,
+  logger
+})
 let accepting = false
 let isAlive = () => true
 
@@ -90,7 +98,8 @@ if (
       logger
     }),
     recheckMs: config.TOKEN_CACHE_SECONDS * 1000,
-    origins: config.CORS_ORIGINS
+    origins: config.CORS_ORIGINS,
+    onActionClaimed: actions.kick
   })
 } else {
   logger.warn('no OIDC client is set: the notification routes are not served')
@@ -172,6 +181,7 @@ const relay = createRelay({
     })
 })
 const stopRelay = relay.start(config.OUTBOX_POLL_MS)
+const stopActions = actions.start(config.ACTION_POLL_MS)
 await live.connect(client, config.LIVE_EXCHANGE, logger)
 isAlive = consumerAlive(client, consumer)
 accepting = true
@@ -186,6 +196,7 @@ lifecycle.started(async () => {
   clearInterval(purger)
   stopManifests()
   await stopRelay()
+  await stopActions()
   await client.close()
   await Promise.all([server.close(), metrics.close()])
   await sql.end()

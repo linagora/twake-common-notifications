@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import type { Catalogue } from '../modules/catalogue/catalogue.ts'
 import type { Live } from '../modules/live/live.ts'
+import { registerActionRoute } from '../modules/actions/routes.ts'
 import {
   registerNotificationRoutes,
   type Authenticate
@@ -20,6 +21,8 @@ export async function registerApi(
     origins: string[]
     // How often an open stream checks its token again.
     recheckMs?: number
+    // Told when an action is claimed, to call the app of origin at once.
+    onActionClaimed?: () => void
   }
 ): Promise<void> {
   registerCors(app, deps.origins)
@@ -30,6 +33,12 @@ export async function registerApi(
         live: deps.live,
         authenticate: deps.authenticate,
         ...(deps.recheckMs !== undefined && { recheckMs: deps.recheckMs })
+      })
+      registerActionRoute(api, {
+        db: deps.db,
+        live: deps.live,
+        authenticate: deps.authenticate,
+        onClaimed: deps.onActionClaimed
       })
       registerPreferenceRoutes(api, {
         db: deps.db,

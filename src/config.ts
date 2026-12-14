@@ -112,6 +112,8 @@ const configSchema = z
     // How long a checked token is kept: a revocation shows after at most this.
     TOKEN_CACHE_SECONDS: count(0).pipe(z.number().max(60)).default(60),
     APP_APIS: appApis,
+    // How often due action calls are looked for, which also paces a retry.
+    ACTION_POLL_MS: count(100).default(1000),
     // The origins of the apps' pages, comma separated; `*` stands for one
     // label of a host, as in https://*.twake.app.
     CORS_ORIGINS: z
