@@ -103,4 +103,19 @@ describe('loadConfig', () => {
       loadConfig({ ...base, NOTIFICATIONS_EXCHANGE: 'activity' })
     ).toThrow(/must differ from AMQP_EXCHANGE/)
   })
+
+  it('follows no account exchange unless set', () => {
+    const config = loadConfig(base)
+    expect(config.AUTH_EXCHANGE).toBeUndefined()
+    expect(config.B2B_EXCHANGE).toBeUndefined()
+    expect(loadConfig({ ...base, B2B_EXCHANGE: 'b2b' }).B2B_EXCHANGE).toBe(
+      'b2b'
+    )
+  })
+
+  it('refuses an account exchange that is another exchange of the service', () => {
+    expect(() =>
+      loadConfig({ ...base, AUTH_EXCHANGE: 'notifications' })
+    ).toThrow(/must differ from the other exchanges[\s\S]*AUTH_EXCHANGE/)
+  })
 })

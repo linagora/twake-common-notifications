@@ -8,6 +8,7 @@ import { createRelay, pendingEvents } from './events/outbox.ts'
 import { consumerAlive, consumerStats, startConsumer } from './infra/amqp.ts'
 import { assertRowLevelSecurity, migrate } from './infra/db.ts'
 import { registerMetrics } from './infra/metrics.ts'
+import { accountHandler, accountSources } from './modules/accounts/accounts.ts'
 import {
   createManifestStore,
   loadManifests
@@ -99,7 +100,8 @@ const client = await startConsumer(config, logger, consumer, [
     routingKeys: ['com.twake.*.*.read.v1'],
     passive: false,
     handle: readHandler({ db })
-  }
+  },
+  ...accountSources(config, accountHandler({ db, logger }))
 ])
 const sweeper = setInterval(() => {
   const before = new Date(Date.now() - config.INBOX_RETENTION_HOURS * 3_600_000)

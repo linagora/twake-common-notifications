@@ -123,3 +123,20 @@ export const outbox = pgTable('outbox', {
     .notNull()
     .default(sql`now()`)
 })
+
+// While a member is disabled, no notification is made for them. Read and
+// written by the service only, never on behalf of a person.
+export const disabledMembers = pgTable(
+  'disabled_members',
+  {
+    orgId: text('org_id').notNull(),
+    userNickname: text('user_nickname').notNull(),
+    disabledAt: timestamptz('disabled_at').notNull()
+  },
+  table => [
+    primaryKey({
+      columns: [table.orgId, table.userNickname]
+    }),
+    index('disabled_members_person').on(table.userNickname)
+  ]
+)

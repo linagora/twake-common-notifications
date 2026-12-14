@@ -20,6 +20,7 @@ Every setting comes from the environment and is checked at startup. An invalid e
 - `MANIFESTS_DIR`: the `*.webapp` files of a folder, read in place of the registry, for tests and the devbox. Each file keeps the source it declares, and the first file in name order that claims a source keeps it, the others being logged as errors. Required unless `REGISTRY_APPS` is set, and then it must not be.
 - The service consumes no fact before every app of `REGISTRY_APPS` has been read once, and retries every 5 s until then. It keeps the manifests in memory only.
 - `OUTBOX_POLL_MS`: how often the relay publishes, 500 by default.
+- `AUTH_EXCHANGE`, `B2B_EXCHANGE`: where ldap-rest announces deleted and disabled accounts, usually `auth` and `b2b`. The service checks they exist. Unset, it follows none. Each must differ from the other exchanges.
 - `INBOX_RETENTION_HOURS`: how long a handled fact is remembered against redeliveries, 24 by default.
 - `HTTP_HOST`, `HTTP_PORT` (8080), `METRICS_PORT` (9464).
 - `LOG_LEVEL`: `info` by default.

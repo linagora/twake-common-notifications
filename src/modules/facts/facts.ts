@@ -1,9 +1,13 @@
 import { afterCommit, type Db } from '@linagora/twake-node-server/postgres'
-import { lt, sql } from 'drizzle-orm'
+import { eq, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { RejectedEventError } from '../../events/errors.ts'
 import { asService, personOf, type Person } from '../../infra/db.ts'
-import { notifications, seenEvents } from '../../infra/schema.ts'
+import {
+  disabledMembers,
+  notifications,
+  seenEvents
+} from '../../infra/schema.ts'
 import {
   fillRoute,
   type Catalogue,
@@ -59,7 +63,11 @@ export function parseFact(body: unknown): Fact {
 }
 
 export type FactOutcome =
-  'notified' | 'no_notification_event' | 'unknown_app' | 'duplicate'
+  | 'notified'
+  | 'no_notification_event'
+  | 'unknown_app'
+  | 'recipients_disabled'
+  | 'duplicate'
 
 const email = z.email().max(255)
 
@@ -165,7 +173,26 @@ export function factHandler(deps: {
       const { object, preview, origin_ref: originRef } = data.data
       const factAt = new Date(event.time ?? Date.now())
       const actor = actorOf(event)
-      for (const { person, target } of targets) {
+      // A disabled member gets no notification until enabled again.
+      const disabled = new Set(
+        (
+          await tx
+            .select({ nickname: disabledMembers.userNickname })
+            .from(disabledMembers)
+            .where(
+              or(
+                ...targets.map(({ person }) =>
+                  eq(disabledMembers.userNickname, person.nickname)
+                )
+              )
+            )
+        ).map(row => row.nickname)
+      )
+      const enabled = targets.filter(
+        ({ person }) => !disabled.has(person.nickname)
+      )
+      if (enabled.length === 0) return 'recipients_disabled'
+      for (const { person, target } of enabled) {
         const labels = new Map(
           target.actions.map(action => [action.id, action.label])
         )

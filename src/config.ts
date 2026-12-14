@@ -35,6 +35,10 @@ const configSchema = z
     // Failures retry in the process, so a redelivery means a crash or a
     // consumer_timeout.
     AMQP_DELIVERY_LIMIT: count(1).default(20),
+    // Where ldap-rest announces deleted and disabled accounts, usually auth
+    // (B2C) and b2b; unset, the service follows none.
+    AUTH_EXCHANGE: optional(z.string().min(1)),
+    B2B_EXCHANGE: optional(z.string().min(1)),
 
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     // The owner of the tables, which migrates. Unset, DATABASE_URL migrates,
@@ -92,6 +96,23 @@ const configSchema = z
         path: ['NOTIFICATIONS_EXCHANGE'],
         message: 'must differ from AMQP_EXCHANGE'
       })
+    }
+    const seen = new Set([
+      env.AMQP_EXCHANGE,
+      env.NOTIFICATIONS_EXCHANGE,
+      env.AMQP_DEAD_LETTER_EXCHANGE ?? `${env.AMQP_QUEUE}.dlx`
+    ])
+    for (const key of ['AUTH_EXCHANGE', 'B2B_EXCHANGE'] as const) {
+      const exchange = env[key]
+      if (exchange === undefined) continue
+      if (seen.has(exchange)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'must differ from the other exchanges'
+        })
+      }
+      seen.add(exchange)
     }
   })
   .transform(env => ({
