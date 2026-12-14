@@ -22,6 +22,32 @@ const pinnedApp = z
 
 const flag = z.enum(['true', 'false']).transform(value => value === 'true')
 
+// The API of each app of origin: where an action's call goes and the service
+// token that call carries, JSON by app slug. Kept here, never in a fact.
+const appApis = z
+  .string()
+  .default('{}')
+  .transform((value, ctx) => {
+    try {
+      return JSON.parse(value) as unknown
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'must be JSON' })
+      return z.NEVER
+    }
+  })
+  .pipe(
+    z.record(
+      z.string().regex(/^[a-z][a-z0-9-]*$/),
+      z.strictObject({
+        url: z.url({ protocol: /^https?$/ }).refine(value => {
+          const { search, hash, username, password } = new URL(value)
+          return search + hash + username + password === ''
+        }, 'must hold no query, fragment or credentials'),
+        token: z.string().min(1)
+      })
+    )
+  )
+
 const configSchema = z
   .object({
     AMQP_URL: z.url({ protocol: /^amqps?$/ }),
@@ -85,6 +111,7 @@ const configSchema = z
     OIDC_CLIENT_SECRET: optional(z.string().min(1)),
     // How long a checked token is kept: a revocation shows after at most this.
     TOKEN_CACHE_SECONDS: count(0).pipe(z.number().max(60)).default(60),
+    APP_APIS: appApis,
     // The origins of the apps' pages, comma separated; `*` stands for one
     // label of a host, as in https://*.twake.app.
     CORS_ORIGINS: z
