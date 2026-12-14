@@ -4,6 +4,7 @@ import { RejectedEventError } from '../../events/errors.ts'
 import { asService, personOf, type Db } from '../../infra/db.ts'
 import { notifications, seenEvents } from '../../infra/schema.ts'
 import { parseFact } from '../facts/facts.ts'
+import type { Live } from '../live/live.ts'
 
 const OWN_SOURCE = 'twake://notifications'
 
@@ -28,7 +29,7 @@ const readData = z
 
 export type ReadOutcome = 'read' | 'nothing_to_read' | 'duplicate' | 'own'
 
-export function readHandler(deps: { db: Db }) {
+export function readHandler(deps: { db: Db; live?: Live }) {
   return async (body: unknown): Promise<ReadOutcome> => {
     // The binding on com.twake.*.*.read.v1 also brings back the service's own
     // notification.read.
@@ -83,6 +84,9 @@ export function readHandler(deps: { db: Db }) {
           )
         )
         .returning({ id: notifications.id })
+      for (const row of updated) {
+        deps.live?.tell(tx, { ...person, id: row.id, kind: 'updated' })
+      }
       return updated.length > 0 ? 'read' : 'nothing_to_read'
     })
   }

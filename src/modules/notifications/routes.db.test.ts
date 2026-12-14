@@ -11,6 +11,7 @@ import {
 } from '../../testing/fixtures.ts'
 import { freshDatabase, TEST_DATABASE_URL } from '../../testing/postgres.ts'
 import { factHandler } from '../facts/facts.ts'
+import { createLive } from '../live/live.ts'
 import { registerNotificationRoutes, type Caller } from './routes.ts'
 
 const callers: Record<string, Caller> = {
@@ -43,8 +44,26 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
       app = Fastify()
       registerNotificationRoutes(app, {
         db,
+        live,
         authenticate: token => Promise.resolve(callers[token] ?? null)
       })
+    })
+
+    const live = createLive()
+
+    it('tells the live streams of each change of state', async () => {
+      await notify('t1', '2026-12-10T09:00:00Z')
+      const [first] = (await list()).items
+      const kinds: string[] = []
+      const leave = live.listen(person(ASSIGNEE), message => {
+        if (message.id === first?.id) kinds.push(message.kind)
+      })
+      for (const state of ['read', 'read', 'unread', 'archive']) {
+        await call('POST', `/notifications/${first?.id ?? ''}/${state}`)
+      }
+      leave()
+      // The second read changed nothing.
+      expect(kinds).toEqual(['updated', 'updated', 'updated'])
     })
 
     afterAll(async () => {

@@ -13,6 +13,7 @@ import {
   type Catalogue,
   type NotificationEvent
 } from '../catalogue/catalogue.ts'
+import type { Live } from '../live/live.ts'
 
 // Postgres refuses a NUL character in text.
 const key = z
@@ -146,6 +147,7 @@ export function factHandler(deps: {
   // Told, once per fact, how many of its recipients had no valid nickname and
   // email, with the app that published it.
   skipped?: (app: string, count: number) => void
+  live?: Live
 }) {
   return async (body: unknown): Promise<FactOutcome> => {
     const event = parseFact(body)
@@ -226,7 +228,7 @@ export function factHandler(deps: {
         // The line's references, without the new one, then the new one last,
         // so a ref keeps its latest place and the list stays short.
         const refs = sql`case when ${notifications.readAt} is null then array_remove(${notifications.originRefs}, ${originRef ?? null}::text) else '{}'::text[] end || excluded.origin_refs`
-        await tx
+        const written = await tx
           .insert(notifications)
           .values(row)
           .onConflictDoUpdate({
@@ -257,6 +259,18 @@ export function factHandler(deps: {
             // An older fact than the last one applied changes nothing.
             setWhere: sql`${notifications.lastFactAt} <= excluded.last_fact_at`
           })
+          // xmax is 0 on a row this statement inserted.
+          .returning({
+            id: notifications.id,
+            created: sql<boolean>`xmax = 0`
+          })
+        for (const { id, created } of written) {
+          deps.live?.tell(tx, {
+            ...person,
+            id,
+            kind: created ? 'created' : 'updated'
+          })
+        }
       }
       return 'notified'
     })

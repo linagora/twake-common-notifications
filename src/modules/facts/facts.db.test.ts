@@ -16,6 +16,7 @@ import {
   taskAssigned
 } from '../../testing/fixtures.ts'
 import { freshDatabase, TEST_DATABASE_URL } from '../../testing/postgres.ts'
+import { createLive, type LiveMessage } from '../live/live.ts'
 import { factHandler, forgetSeenEvents, MAX_ORIGIN_REFS } from './facts.ts'
 
 const OTHER = { nickname: 'carol', email: 'carol@example.com' }
@@ -158,6 +159,20 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('facts on Postgres', () => {
     await expect(
       handle(fact({}, { actions: [accept] }))
     ).rejects.toBeInstanceOf(RejectedEventError)
+  })
+
+  it('tells the live streams a line was created, then updated', async () => {
+    const live = createLive()
+    const seen: LiveMessage[] = []
+    live.listen(person(ASSIGNEE), message => seen.push(message))
+    const told = factHandler({ db, catalogue, live })
+    await told(fact({ time: '2026-12-10T09:00:00Z' }))
+    await told(fact({ time: '2026-12-10T10:00:00Z' }))
+    const [row] = await owner<{ id: string }[]>`select id from notifications`
+    expect(seen).toEqual([
+      { ...person(ASSIGNEE), id: row?.id, kind: 'created' },
+      { ...person(ASSIGNEE), id: row?.id, kind: 'updated' }
+    ])
   })
 
   it('handles a fact once', async () => {

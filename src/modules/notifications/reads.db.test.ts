@@ -3,9 +3,10 @@ import type postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { RejectedEventError } from '../../events/errors.ts'
 import { testCatalogue } from '../../testing/catalogue.ts'
-import { ASSIGNEE, taskAssigned } from '../../testing/fixtures.ts'
+import { ASSIGNEE, person, taskAssigned } from '../../testing/fixtures.ts'
 import { freshDatabase, TEST_DATABASE_URL } from '../../testing/postgres.ts'
 import { factHandler } from '../facts/facts.ts'
+import { createLive } from '../live/live.ts'
 import { readHandler } from './reads.ts'
 
 const STRANGER = { nickname: 'eve', email: 'eve@example.com' }
@@ -150,6 +151,16 @@ describe.skipIf(TEST_DATABASE_URL === undefined)(
         )
       ).toBe('own')
       expect(await readAt()).toBeNull()
+    })
+
+    it('tells the live streams of a line an app read', async () => {
+      const live = createLive()
+      const kinds: string[] = []
+      live.listen(person(ASSIGNEE), message => kinds.push(message.kind))
+      await readHandler({ db, live })(
+        read({ origin_ref: taskAssigned.data.origin_ref })
+      )
+      expect(kinds).toEqual(['updated'])
     })
 
     it('handles a read once', async () => {

@@ -14,6 +14,7 @@ import { z } from 'zod'
 import { enqueue, type OutgoingEvent } from '../../events/outbox.ts'
 import { asPerson, type Db, type Person } from '../../infra/db.ts'
 import { notifications } from '../../infra/schema.ts'
+import type { Live } from '../live/live.ts'
 
 /** The person of the token: its sub, their nickname, and its email (ADR 077). */
 export type Caller = Person
@@ -122,7 +123,7 @@ function badRequest(reply: FastifyReply, error: z.ZodError) {
 
 export function registerNotificationRoutes(
   app: FastifyInstance,
-  deps: { db: Db; authenticate: Authenticate }
+  deps: { db: Db; authenticate: Authenticate; live?: Live }
 ): void {
   async function callerOf(request: FastifyRequest, reply: FastifyReply) {
     const token = BEARER.exec(request.headers.authorization ?? '')?.[1]
@@ -230,6 +231,9 @@ export function registerNotificationRoutes(
             )
           )
           .returning()
+        for (const row of rows) {
+          deps.live?.tell(tx, { ...caller, id: row.id, kind: 'updated' })
+        }
         // Only a read that changed something is told to the app of origin.
         for (const row of state === 'read' ? rows : []) {
           for (const event of readEvents(row, now)) await enqueue(tx, event)
