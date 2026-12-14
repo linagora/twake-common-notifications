@@ -14,6 +14,7 @@ import {
 } from './modules/catalogue/manifests.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
 import { purgeNotifications } from './modules/notifications/purge.ts'
+import { readHandler } from './modules/notifications/reads.ts'
 
 const SHUTDOWN_DEADLINE_MS = 25_000
 const SWEEP_EVERY_MS = 60_000
@@ -91,6 +92,13 @@ const client = await startConsumer(config, logger, consumer, [
         skippedRecipients.set(app, (skippedRecipients.get(app) ?? 0) + count)
       }
     })
+  },
+  {
+    // The service owns this exchange: it declares it.
+    exchange: config.NOTIFICATIONS_EXCHANGE,
+    routingKeys: ['com.twake.*.*.read.v1'],
+    passive: false,
+    handle: readHandler({ db })
   }
 ])
 const sweeper = setInterval(() => {

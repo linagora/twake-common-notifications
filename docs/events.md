@@ -15,6 +15,8 @@
 - A fact whose `source` is not `twake://<app>`, where `<app>` is the app its `type` names, is dead lettered, and so is a body that is not a CloudEvent.
 - A failure is retried only when it may pass later: a lost connection, or a transient database error such as a serialization failure. Any other failure would come back on each retry, so its message is dead lettered.
 - The AMQP `user-id` is not checked yet: `@linagora/rabbitmq-client` does not pass it on.
+- On `notifications`, which the service declares, bound to `com.twake.*.*.read.v1`: the apps' read events, `com.twake.<app>.<object>.read.v1` with `data.user` (`{ nickname, email }`), `data.read_at`, and `data.origin_ref` or `data.object`. They mark read the person's unread notifications of the same source whose last fact is not after `read_at`, and whose last `origin_ref` is that one, or that are of that object; nothing is published back. The read of an older `origin_ref` of a line leaves it unread (provisional, ADR 077). The service's own `notification.read`, which the binding also brings, is dropped by its source. A read that names neither is dead lettered.
+- A Matrix read receipt covers a room up to an event; the service only marks the notification of that exact event or `origin_ref`.
 
 ## Published
 
