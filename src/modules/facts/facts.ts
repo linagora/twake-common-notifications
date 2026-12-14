@@ -1,11 +1,12 @@
 import { afterCommit, type Db } from '@linagora/twake-node-server/postgres'
-import { eq, lt, or, sql } from 'drizzle-orm'
+import { and, eq, lt, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { RejectedEventError } from '../../events/errors.ts'
 import { asService, personOf, type Person } from '../../infra/db.ts'
 import {
   disabledMembers,
   notifications,
+  preferences,
   seenEvents
 } from '../../infra/schema.ts'
 import {
@@ -68,6 +69,7 @@ export type FactOutcome =
   | 'no_notification_event'
   | 'unknown_app'
   | 'recipients_disabled'
+  | 'turned_off'
   | 'duplicate'
 
 const email = z.email().max(255)
@@ -135,7 +137,7 @@ function recipientsOf(event: Fact, catalogue: Catalogue) {
     const person = personOf(parsed.data.nickname, parsed.data.email)
     if (person.nickname === actor) continue
     const target = catalogue.eventOf(event.type, parsed.data.reason)
-    if (target?.inAppDefault !== true) continue
+    if (target === undefined) continue
     found.set(`${person.nickname} ${target.key}`, { person, target })
   }
   return { targets: [...found.values()], skipped }
@@ -194,7 +196,41 @@ export function factHandler(deps: {
         ({ person }) => !disabled.has(person.nickname)
       )
       if (enabled.length === 0) return 'recipients_disabled'
-      for (const { person, target } of enabled) {
+      // In the app, a person's choice wins over the manifest's default, and
+      // an event that cannot be turned off is always on.
+      const chosen = new Map(
+        (
+          await tx
+            .select({
+              nickname: preferences.userNickname,
+              event: preferences.event,
+              enabled: preferences.enabled
+            })
+            .from(preferences)
+            .where(
+              and(
+                eq(preferences.channel, 'in_app'),
+                or(
+                  ...enabled.map(({ person, target }) =>
+                    and(
+                      eq(preferences.userNickname, person.nickname),
+                      eq(preferences.app, target.app),
+                      eq(preferences.event, target.key)
+                    )
+                  )
+                )
+              )
+            )
+        ).map(row => [`${row.nickname} ${row.event}`, row.enabled])
+      )
+      const wanted = enabled.filter(
+        ({ person, target }) =>
+          !target.canTurnOff ||
+          (chosen.get(`${person.nickname} ${target.key}`) ??
+            target.inAppDefault)
+      )
+      if (wanted.length === 0) return 'turned_off'
+      for (const { person, target } of wanted) {
         const labels = new Map(
           target.actions.map(action => [action.id, action.label])
         )
