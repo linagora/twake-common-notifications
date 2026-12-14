@@ -66,10 +66,12 @@ const server = createServer({
 })
 await server.listen({ host: config.HTTP_HOST, port: config.HTTP_PORT })
 const metrics = createServer({ logger, isReady: () => Promise.resolve(true) })
+const skippedRecipients = new Map<string, number>()
 registerMetrics(metrics, {
   consumer,
   outboxPending: () => pendingEvents(db),
-  manifestStates: () => catalogue.states()
+  manifestStates: () => catalogue.states(),
+  skippedRecipients
 })
 await metrics.listen({ host: config.HTTP_HOST, port: config.METRICS_PORT })
 
@@ -82,7 +84,13 @@ const client = await startConsumer(config, logger, consumer, [
     exchange: config.AMQP_EXCHANGE,
     routingKeys: ['#'],
     passive: true,
-    handle: factHandler({ db, catalogue })
+    handle: factHandler({
+      db,
+      catalogue,
+      skipped: (app, count) => {
+        skippedRecipients.set(app, (skippedRecipients.get(app) ?? 0) + count)
+      }
+    })
   }
 ])
 const sweeper = setInterval(() => {

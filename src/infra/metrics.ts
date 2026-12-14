@@ -47,6 +47,7 @@ export function registerMetrics(
     consumer: ConsumerStats
     outboxPending: () => Promise<number>
     manifestStates: () => ReadonlyMap<string, ManifestState>
+    skippedRecipients: Map<string, number>
   }
 ): void {
   app.get('/metrics', async (_request, reply) => {
@@ -64,6 +65,12 @@ export function registerMetrics(
             deps.consumer.outcomes
           ),
           ...manifestStates(deps.manifestStates()),
+          ...counter(
+            'twake_notifications_recipients_skipped_total',
+            'Recipients of facts left out for want of a valid nickname and email, by publishing app.',
+            'app',
+            deps.skippedRecipients
+          ),
           ...(pending === undefined
             ? []
             : gauge(

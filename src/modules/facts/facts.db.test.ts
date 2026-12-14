@@ -212,7 +212,7 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('facts on Postgres', () => {
     expect(await handle(event)).toBe('notified')
   })
 
-  it('skips a recipient without nickname', async () => {
+  it('skips and counts a recipient without nickname', async () => {
     const event = fact(
       {},
       {
@@ -222,10 +222,18 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('facts on Postgres', () => {
         ]
       }
     )
-    expect(await handle(event)).toBe('notified')
+    const skipped: [string, number][] = []
+    const counted = factHandler({
+      db,
+      catalogue,
+      skipped: (app, count) => skipped.push([app, count])
+    })
+    expect(await counted(event)).toBe('notified')
+    expect(await counted(event)).toBe('duplicate')
     expect((await rows()).map(row => row.user_nickname)).toEqual([
       ASSIGNEE.nickname
     ])
+    expect(skipped).toEqual([['tasks', 1]])
   })
 
   it('groups the unread facts on the same object into one line', async () => {

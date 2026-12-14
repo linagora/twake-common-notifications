@@ -1,4 +1,4 @@
-import type { Db } from '@linagora/twake-node-server/postgres'
+import { afterCommit, type Db } from '@linagora/twake-node-server/postgres'
 import { lt, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { RejectedEventError } from '../../events/errors.ts'
@@ -114,26 +114,36 @@ const notified = z.looseObject({
 // the actor is never notified of their own fact.
 function recipientsOf(event: Fact, catalogue: Catalogue) {
   const found = new Map<string, { person: Person; target: NotificationEvent }>()
+  let skipped = 0
   const actor = actorNicknameOf(event)
   const listed: unknown = event.data.recipients
   for (const candidate of Array.isArray(listed) ? listed : []) {
     const parsed = recipient.safeParse(candidate)
-    if (!parsed.success) continue
+    if (!parsed.success) {
+      skipped++
+      continue
+    }
     const person = personOf(parsed.data.nickname, parsed.data.email)
     if (person.nickname === actor) continue
     const target = catalogue.eventOf(event.type, parsed.data.reason)
     if (target?.inAppDefault !== true) continue
     found.set(`${person.nickname} ${target.key}`, { person, target })
   }
-  return [...found.values()]
+  return { targets: [...found.values()], skipped }
 }
 
-export function factHandler(deps: { db: Db; catalogue: Catalogue }) {
+export function factHandler(deps: {
+  db: Db
+  catalogue: Catalogue
+  // Told, once per fact, how many of its recipients had no valid nickname and
+  // email, with the app that published it.
+  skipped?: (app: string, count: number) => void
+}) {
   return async (body: unknown): Promise<FactOutcome> => {
     const event = parseFact(body)
     // `activity` also carries the facts of apps that declare no notification.
     if (!deps.catalogue.declares(event.source)) return 'unknown_app'
-    const targets = recipientsOf(event, deps.catalogue)
+    const { targets, skipped } = recipientsOf(event, deps.catalogue)
     const data = targets.length > 0 ? notified.safeParse(event.data) : undefined
     if (data?.success === false) {
       throw new RejectedEventError(
@@ -147,6 +157,10 @@ export function factHandler(deps: { db: Db; catalogue: Catalogue }) {
         .onConflictDoNothing()
         .returning({ id: seenEvents.id })
       if (seen.length === 0) return 'duplicate'
+      if (skipped > 0) {
+        const app = APP_OF_TYPE.exec(event.type)?.[1] ?? ''
+        afterCommit(tx, () => deps.skipped?.(app, skipped))
+      }
       if (data === undefined) return 'no_notification_event'
       const { object, preview, origin_ref: originRef } = data.data
       const factAt = new Date(event.time ?? Date.now())

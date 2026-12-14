@@ -13,7 +13,8 @@ describe('registerMetrics', () => {
     registerMetrics(app, {
       consumer,
       outboxPending: () => Promise.resolve(3),
-      manifestStates: () => new Map()
+      manifestStates: () => new Map(),
+      skippedRecipients: new Map()
     })
     const response = await app.inject('/metrics')
     expect(response.headers['content-type']).toMatch(/^text\/plain/)
@@ -26,12 +27,27 @@ describe('registerMetrics', () => {
     expect(response.body).toContain('twake_notifications_outbox_pending 3')
   })
 
+  it('counts the recipients skipped for want of a nickname and email', async () => {
+    const app = Fastify()
+    registerMetrics(app, {
+      consumer: consumerStats(),
+      outboxPending: () => Promise.resolve(0),
+      manifestStates: () => new Map(),
+      skippedRecipients: new Map([['tasks', 4]])
+    })
+    const response = await app.inject('/metrics')
+    expect(response.body).toContain(
+      'twake_notifications_recipients_skipped_total{app="tasks"} 4'
+    )
+  })
+
   it('leaves the backlog out when the database does not answer', async () => {
     const app = Fastify()
     registerMetrics(app, {
       consumer: consumerStats(),
       outboxPending: () => Promise.reject(new Error('down')),
-      manifestStates: () => new Map()
+      manifestStates: () => new Map(),
+      skippedRecipients: new Map()
     })
     const response = await app.inject('/metrics')
     expect(response.statusCode).toBe(200)
@@ -47,7 +63,8 @@ describe('registerMetrics', () => {
         new Map([
           ['project', 'loaded'],
           ['chatng', 'invalid']
-        ])
+        ]),
+      skippedRecipients: new Map()
     })
     const { body } = await app.inject('/metrics')
     expect(body).toContain('# TYPE twake_notifications_manifest_state gauge')
