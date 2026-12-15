@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import {
   bigint,
+  boolean,
   index,
   integer,
   jsonb,
@@ -138,6 +139,29 @@ export const disabledMembers = pgTable(
       columns: [table.orgId, table.userNickname]
     }),
     index('disabled_members_person').on(table.userNickname)
+  ]
+)
+
+// A person's choice for an event and channel of an app, kept only while it
+// differs from the manifest's default.
+export const preferences = pgTable.withRLS(
+  'preferences',
+  {
+    userNickname: text('user_nickname').notNull(),
+    app: text().notNull(),
+    event: text().notNull(),
+    channel: text().notNull(),
+    enabled: boolean().notNull(),
+    frequency: text(),
+    updatedAt: timestamptz('updated_at')
+      .notNull()
+      .default(sql`now()`)
+  },
+  table => [
+    primaryKey({
+      columns: [table.userNickname, table.app, table.event, table.channel]
+    }),
+    ownRows(table.userNickname)
   ]
 )
 

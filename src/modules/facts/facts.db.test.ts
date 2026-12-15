@@ -193,8 +193,39 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('facts on Postgres', () => {
 
   it('leaves out an event that is off in the app by default', async () => {
     const event = fact({}, { recipients: [{ ...OTHER, reason: 'following' }] })
-    expect(await handle(event)).toBe('no_notification_event')
+    expect(await handle(event)).toBe('turned_off')
     expect(await rows()).toEqual([])
+  })
+
+  const prefer = (event: string, enabled: boolean) =>
+    owner`insert into preferences (user_nickname, app, event, channel, enabled)
+      values (${ASSIGNEE.nickname}, 'project', ${event}, 'in_app', ${enabled})`
+
+  it('leaves out an event the recipient turned off', async () => {
+    await prefer('project.task.assigned', false)
+    expect(await handle(fact())).toBe('turned_off')
+    expect(await rows()).toEqual([])
+    await owner`delete from preferences`
+  })
+
+  it('notifies an event off by default once the recipient turned it on', async () => {
+    await prefer('project.task.changed', true)
+    const event = fact(
+      {},
+      { recipients: [{ ...ASSIGNEE, reason: 'following' }] }
+    )
+    expect(await handle(event)).toBe('notified')
+    await owner`delete from preferences`
+  })
+
+  it('always notifies an event that cannot be turned off', async () => {
+    await prefer('project.task.mentioned', false)
+    const event = fact(
+      { type: 'com.twake.tasks.task.commented.v1' },
+      { recipients: [{ ...ASSIGNEE, reason: 'mentioned' }] }
+    )
+    expect(await handle(event)).toBe('notified')
+    await owner`delete from preferences`
   })
 
   it('never notifies the actor of their own fact', async () => {
