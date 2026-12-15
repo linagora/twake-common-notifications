@@ -170,6 +170,48 @@ describe('loadConfig', () => {
     )
   })
 
+  it('reads the APIs of the apps, none by default', () => {
+    expect(loadConfig(base).APP_APIS).toEqual({})
+    const apis = {
+      project: { url: 'https://api.example.com/v1', token: 'not-a-real-token' }
+    }
+    expect(
+      loadConfig({ ...base, APP_APIS: JSON.stringify(apis) }).APP_APIS
+    ).toEqual(apis)
+  })
+
+  it.each([
+    ['not json', 'not json'],
+    ['a list', '[]'],
+    [
+      'an app name that is no slug',
+      '{"Project":{"url":"https://a.example.com","token":"t"}}'
+    ],
+    [
+      'a url that is not http',
+      '{"project":{"url":"ftp://a.example.com","token":"t"}}'
+    ],
+    [
+      'a url with a query',
+      '{"project":{"url":"https://a.example.com/?x=1","token":"t"}}'
+    ],
+    ['no token', '{"project":{"url":"https://a.example.com"}}'],
+    [
+      'an unknown key',
+      '{"project":{"url":"https://a.example.com","token":"t","x":1}}'
+    ]
+  ])('refuses APP_APIS with %s', (_name, value) => {
+    expect(() => loadConfig({ ...base, APP_APIS: value })).toThrow(/APP_APIS/)
+  })
+
+  it('never prints a token of APP_APIS when it refuses it', () => {
+    const value =
+      '{"project":{"url":"ftp://a.example.com","token":"secret-token"}}'
+    expect(() => loadConfig({ ...base, APP_APIS: value })).not.toThrow(
+      /secret-token/
+    )
+  })
+
   it('refuses an account exchange that is another exchange of the service', () => {
     expect(() =>
       loadConfig({ ...base, AUTH_EXCHANGE: 'notifications' })

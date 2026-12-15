@@ -9,6 +9,7 @@ import {
   preferences,
   seenEvents
 } from '../../infra/schema.ts'
+import { pathMatches } from '../actions/links.ts'
 import {
   fillRoute,
   type Catalogue,
@@ -111,7 +112,11 @@ const notified = z.looseObject({
   actions: z
     .array(
       z
-        .looseObject({ id: key })
+        .looseObject({
+          id: key,
+          method: z.unknown().optional(),
+          path: z.unknown().optional()
+        })
         .refine(
           action => JSON.stringify(action).length <= MAX_ACTION_LENGTH,
           `an action is longer than ${String(MAX_ACTION_LENGTH)} characters`
@@ -231,8 +236,8 @@ export function factHandler(deps: {
       )
       if (wanted.length === 0) return 'turned_off'
       for (const { person, target } of wanted) {
-        const labels = new Map(
-          target.actions.map(action => [action.id, action.label])
+        const declared = new Map(
+          target.actions.map(action => [action.id, action])
         )
         const row = {
           orgId: event.twakeorg ?? null,
@@ -252,10 +257,16 @@ export function factHandler(deps: {
           actorEmail: actor?.email ?? null,
           preview: preview ?? null,
           originRefs: originRef === undefined ? [] : [originRef],
-          // Only the links its notification event offers, with their labels.
+          // Only the links its notification event declares, by method and
+          // path template, with their labels.
           actions: (data.data.actions ?? []).flatMap(action => {
-            const label = labels.get(action.id)
-            return label === undefined ? [] : [{ ...action, label }]
+            const route = declared.get(action.id)
+            return route !== undefined &&
+              route.method === action.method &&
+              typeof action.path === 'string' &&
+              pathMatches(route.path, action.path)
+              ? [{ ...action, label: route.label }]
+              : []
           }),
           // A clock ahead, or a wrong time, would hold the line at the top and
           // stop the next facts from changing it.
@@ -284,6 +295,14 @@ export function factHandler(deps: {
               actorEmail: row.actorEmail,
               preview: row.preview,
               actions: row.actions,
+              // The new fact offers its links again: a call still under way
+              // no longer matches the line, and writes nothing.
+              actionId: null,
+              actionState: null,
+              actionCode: null,
+              actionClaim: null,
+              actionAttempts: null,
+              actionNextAt: null,
               // A fact on a read line starts the group again.
               count: sql`case when ${notifications.readAt} is null then ${notifications.count} + 1 else 1 end`,
               originRefs: sql`(${refs})[greatest(cardinality(${refs}) - ${sql.raw(String(MAX_ORIGIN_REFS))} + 1, 1):]`,

@@ -140,7 +140,8 @@ export interface NotificationEvent {
   priority: 'normal' | 'high'
   inAppDefault: boolean
   canTurnOff: boolean
-  actions: { id: string; label: string }[]
+  /** The routes the event offers, as its manifest declares them. */
+  actions: { id: string; label: string; method: string; path: string }[]
 }
 
 export type Frequency = z.infer<typeof frequency>
@@ -193,6 +194,12 @@ export interface Catalogue {
   eventOf(type: string, reason: string): NotificationEvent | undefined
   /** The events of an app, in the order of its manifest; nothing for an unknown app. */
   eventsOf(app: string): AppEvent[] | undefined
+  /** The method and path template an app's event declares for an action. */
+  actionOf(
+    app: string,
+    event: string,
+    action: string
+  ): { method: string; path: string } | undefined
   /** Whether a manifest declares the source, even with nothing to notify. */
   declares(source: string): boolean
 }
@@ -209,6 +216,7 @@ export function buildCatalogue(
   const owners = new Map<string, string>()
   const byFact = new Map<string, NotificationEvent>()
   const byApp = new Map<string, AppEvent[]>()
+  const byAction = new Map<string, { method: string; path: string }>()
   for (const { slug, section } of manifests) {
     const owner = owners.get(section.source)
     if (owner !== undefined) {
@@ -221,6 +229,11 @@ export function buildCatalogue(
     owners.set(section.source, slug)
     byApp.set(slug, section.events.map(appEventOf))
     for (const event of section.events) {
+      for (const { id, method, path } of event.actions ?? []) {
+        byAction.set(`${slug} ${event.key} ${id}`, { method, path })
+      }
+    }
+    for (const event of section.events) {
       for (const fact of event.facts) {
         byFact.set(`${fact.type} ${fact.reason}`, {
           app: slug,
@@ -230,7 +243,7 @@ export function buildCatalogue(
           priority: event.priority,
           inAppDefault: event.channels.in_app.default,
           canTurnOff: event.can_turn_off,
-          actions: (event.actions ?? []).map(({ id, label }) => ({ id, label }))
+          actions: event.actions ?? []
         })
       }
     }
@@ -238,6 +251,7 @@ export function buildCatalogue(
   return {
     eventOf: (type, reason) => byFact.get(`${type} ${reason}`),
     eventsOf: app => byApp.get(app),
+    actionOf: (app, event, action) => byAction.get(`${app} ${event} ${action}`),
     declares: source => owners.has(source)
   }
 }

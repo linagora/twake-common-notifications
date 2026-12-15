@@ -21,6 +21,8 @@ Every setting comes from the environment and is checked at startup. An invalid e
 - `MANIFESTS_DIR`: the `*.webapp` files of a folder, read in place of the registry, for tests and the devbox. Each file keeps the source it declares, and the first file in name order that claims a source keeps it, the others being logged as errors. Required unless `REGISTRY_APPS` is set, and then it must not be.
 - The service consumes no fact before every app of `REGISTRY_APPS` has been read once, and retries every 5 s until then. It keeps the manifests in memory only.
 - `OUTBOX_POLL_MS`: how often the relay publishes, 500 by default.
+- `APP_APIS`: the API of each app of origin, where the calls of actions go, as JSON by app slug: `{"project":{"url":"https://project.example.com/api","token":"<service token>"}}`. The url is http(s), without query, fragment or credentials. The paths come from the facts but must match a route the app declares in its manifest, so the url is only the base they are joined to. The token is the service token that app accepts with `X-User-Sub`. `{}` by default: the actions of an app without an entry fail. The token is never logged.
+- `ACTION_POLL_MS`: how often due action calls are looked for, 1000 by default. It also paces a retry.
 - `AUTH_EXCHANGE`, `B2B_EXCHANGE`: where ldap-rest announces deleted and disabled accounts, usually `auth` and `b2b`. The service checks they exist. Unset, it follows none. Each must differ from the other exchanges.
 - `SETTINGS_EXCHANGE`: where common settings publishes `user.settings.updated`, usually `settings`. The service checks it exists. Unset, the panel shows no name or avatar.
 - `INBOX_RETENTION_HOURS`: how long a handled fact is remembered against redeliveries, 24 by default.

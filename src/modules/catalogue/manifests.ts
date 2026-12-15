@@ -305,6 +305,7 @@ export function createManifestStore(
   return {
     eventOf: (type, reason) => current.eventOf(type, reason),
     eventsOf: app => current.eventsOf(app),
+    actionOf: (app, event, action) => current.actionOf(app, event, action),
     declares: source => current.declares(source),
     states: () => states,
     refresh,

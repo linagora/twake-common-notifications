@@ -26,7 +26,8 @@ export interface Caller extends Person {
 
 // Row level security already keeps the caller to their rows; the filter
 // makes the plan use the person's index.
-const mine = (caller: Caller) => eq(notifications.userNickname, caller.nickname)
+export const mine = (caller: Caller) =>
+  eq(notifications.userNickname, caller.nickname)
 
 const HEARTBEAT_MS = 25_000
 const RECHECK_MS = 60_000
@@ -94,16 +95,16 @@ const listQuery = z.strictObject({
 
 const idParams = z.object({ id: z.uuid() })
 
-type Row = typeof notifications.$inferSelect
+export type Row = typeof notifications.$inferSelect
 
-interface StoredAction {
+export interface StoredAction {
   id: string
   label?: string
 }
 
 type Names = Awaited<ReturnType<typeof namesOf>>
 
-function serialize(row: Row, names: Names) {
+export function serialize(row: Row, names: Names) {
   return {
     id: row.id,
     app: row.app,
@@ -126,6 +127,14 @@ function serialize(row: Row, names: Names) {
       id,
       label
     })),
+    ...(row.actionId !== null &&
+      row.actionState !== null && {
+        action: {
+          id: row.actionId,
+          state: row.actionState,
+          ...(row.actionCode !== null && { code: row.actionCode })
+        }
+      }),
     read_at: row.readAt?.toISOString() ?? null,
     archived_at: row.archivedAt?.toISOString() ?? null,
     created_at: row.createdAt.toISOString(),
@@ -135,7 +144,7 @@ function serialize(row: Row, names: Names) {
 
 // One event per fact grouped in the line, so the app marks each of its own
 // notifications read; one without origin_ref when the app keeps no list.
-function readEvents(row: Row, readAt: Date): OutgoingEvent[] {
+export function readEvents(row: Row, readAt: Date): OutgoingEvent[] {
   const refs = row.originRefs.length > 0 ? row.originRefs : [undefined]
   return refs.map(originRef => ({
     specversion: '1.0',
@@ -154,7 +163,7 @@ function readEvents(row: Row, readAt: Date): OutgoingEvent[] {
   }))
 }
 
-const actorsOf = (rows: Row[]) =>
+export const actorsOf = (rows: Row[]) =>
   rows.flatMap(row => (row.actorNickname === null ? [] : [row.actorNickname]))
 
 function nextCursor(row: Row) {
