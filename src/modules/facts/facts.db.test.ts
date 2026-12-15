@@ -150,6 +150,23 @@ describe.skipIf(TEST_DATABASE_URL === undefined)('facts on Postgres', () => {
     ])
   })
 
+  it.each([
+    ['another method', { method: 'GET', path: '/tasks/t1/accept' }],
+    ['another route', { method: 'POST', path: '/tasks/t1/decline' }],
+    ['a query the manifest does not declare', { path: '/tasks/t1/accept?x=1' }],
+    ['a slash in the parameter', { path: '/tasks/a/b/accept' }],
+    ['a dot segment as the parameter', { path: '/tasks/../accept' }],
+    ['an encoded slash in the parameter', { path: '/tasks/a%2Fb/accept' }],
+    ['an empty parameter', { path: '/tasks//accept' }]
+  ])('drops an action with %s', async (_name, change) => {
+    const accept = { id: 'accept', method: 'POST', path: '/tasks/t1/accept' }
+    await handle(fact({}, { actions: [{ ...accept, ...change }] }))
+    const [row] = await owner<
+      { actions: unknown }[]
+    >`select actions from notifications`
+    expect(row?.actions).toEqual([])
+  })
+
   it('resets the action of a line when a new fact reaches it', async () => {
     const accept = { id: 'accept', method: 'POST', path: '/tasks/t1/accept' }
     await handle(fact({}, { actions: [accept] }))

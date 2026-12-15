@@ -140,7 +140,8 @@ export interface NotificationEvent {
   priority: 'normal' | 'high'
   inAppDefault: boolean
   canTurnOff: boolean
-  actions: { id: string; label: string }[]
+  /** The routes the event offers, as its manifest declares them. */
+  actions: { id: string; label: string; method: string; path: string }[]
 }
 
 export type Frequency = z.infer<typeof frequency>
@@ -230,7 +231,7 @@ export function buildCatalogue(
           priority: event.priority,
           inAppDefault: event.channels.in_app.default,
           canTurnOff: event.can_turn_off,
-          actions: (event.actions ?? []).map(({ id, label }) => ({ id, label }))
+          actions: event.actions ?? []
         })
       }
     }

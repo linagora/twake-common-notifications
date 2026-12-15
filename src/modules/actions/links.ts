@@ -39,3 +39,39 @@ export function resolveLink(
     (url.pathname === prefix || url.pathname.startsWith(`${prefix}/`))
   return inside ? { method: verb, url } : null
 }
+
+const PARAM = /^\{[a-z][A-Za-z0-9_]*\}$/
+// What a {param} may be: one segment, which no server reads as another path.
+const SEGMENT = /^[^\\\s#\p{Cc}]+$/u
+
+function splitQuery(value: string): [string, string | undefined] {
+  const at = value.indexOf('?')
+  return at === -1
+    ? [value, undefined]
+    : [value.slice(0, at), value.slice(at + 1)]
+}
+
+/**
+ * Whether a path fits the template an app declares in its manifest. A literal
+ * segment must be equal, a {param} stands for exactly one non-empty segment,
+ * and the query must be the declared one: none when the template has none.
+ */
+export function pathMatches(template: string, path: string): boolean {
+  const [wanted, wantedQuery] = splitQuery(template)
+  const [given, givenQuery] = splitQuery(path)
+  if (givenQuery !== wantedQuery) return false
+  const segments = given.split('/')
+  const pattern = wanted.split('/')
+  return (
+    segments.length === pattern.length &&
+    pattern.every((part, index) => {
+      const segment = segments[index] ?? ''
+      return PARAM.test(part)
+        ? SEGMENT.test(segment) &&
+            segment !== '.' &&
+            segment !== '..' &&
+            !ENCODED.test(segment)
+        : part === segment
+    })
+  )
+}
