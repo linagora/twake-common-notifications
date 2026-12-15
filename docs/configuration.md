@@ -24,6 +24,11 @@ Every setting comes from the environment and is checked at startup. An invalid e
 - `AUTH_EXCHANGE`, `B2B_EXCHANGE`: where ldap-rest announces deleted and disabled accounts, usually `auth` and `b2b`. The service checks they exist. Unset, it follows none. Each must differ from the other exchanges.
 - `SETTINGS_EXCHANGE`: where common settings publishes `user.settings.updated`, usually `settings`. The service checks it exists. Unset, the panel shows no name or avatar.
 - `INBOX_RETENTION_HOURS`: how long a handled fact is remembered against redeliveries, 24 by default.
+- `OIDC_INTROSPECTION_URL`, `OIDC_USERINFO_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`: the service's own confidential client at LemonLDAP, usually `https://auth.<domain>/oauth2/introspect` and `/oauth2/userinfo`. All four or none: unset, the routes under `/api` are not served.
+  - The client must not set `oidcRPMetaDataOptionsUserIDAttr`: the `sub` of the introspection must stay the person's nickname, as common settings reads it.
+  - The `exp` of the introspection is the end of the access token (LemonLDAP 2.23.4, `Issuer/OpenIDConnect.pm` line 2342 and `Lib/OpenIDConnect.pm` line 1583).
+- `TOKEN_CACHE_SECONDS`: how long a checked token is kept, 60 by default and 60 at most. A revoked token keeps working for at most this long, and an open stream checks its token again at that pace. A refused token is remembered for 10 seconds, or this value when it is shorter.
+- `CORS_ORIGINS`: the origins of the apps' pages, comma separated, such as `https://space.example.com,https://*.example.com`. `*` stands for one label of a host. None by default.
 - `HTTP_HOST`, `HTTP_PORT` (8080), `METRICS_PORT` (9464).
 - `LOG_LEVEL`: `info` by default.
 - `SENTRY_DSN`, `SENTRY_ENVIRONMENT`: Sentry is off when `SENTRY_DSN` is unset.

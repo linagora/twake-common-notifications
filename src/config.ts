@@ -77,6 +77,27 @@ const configSchema = z
     // How long a handled fact stays in the inbox, against redeliveries.
     INBOX_RETENTION_HOURS: count(1).default(24),
 
+    // The service's own confidential client at LemonLDAP, which introspects
+    // the bar's tokens (ADR 077). Unset, the HTTP routes are not served.
+    OIDC_INTROSPECTION_URL: optional(z.url({ protocol: /^https?$/ })),
+    OIDC_USERINFO_URL: optional(z.url({ protocol: /^https?$/ })),
+    OIDC_CLIENT_ID: optional(z.string().min(1)),
+    OIDC_CLIENT_SECRET: optional(z.string().min(1)),
+    // How long a checked token is kept: a revocation shows after at most this.
+    TOKEN_CACHE_SECONDS: count(0).pipe(z.number().max(60)).default(60),
+    // The origins of the apps' pages, comma separated; `*` stands for one
+    // label of a host, as in https://*.twake.app.
+    CORS_ORIGINS: z
+      .string()
+      .default('')
+      .transform(value =>
+        value
+          .split(',')
+          .map(origin => origin.trim())
+          .filter(origin => origin !== '')
+      )
+      .pipe(z.array(z.string().regex(/^https?:\/\/[^/\s]+$/))),
+
     HTTP_HOST: z.string().min(1).default('0.0.0.0'),
     HTTP_PORT: port.default(8080),
     METRICS_PORT: port.default(9464),
@@ -94,6 +115,21 @@ const configSchema = z
         path: ['REGISTRY_APPS'],
         message: 'set exactly one of REGISTRY_APPS or MANIFESTS_DIR'
       })
+    }
+    const client = [
+      'OIDC_INTROSPECTION_URL',
+      'OIDC_USERINFO_URL',
+      'OIDC_CLIENT_ID',
+      'OIDC_CLIENT_SECRET'
+    ] as const
+    if (client.some(key => env[key] !== undefined)) {
+      for (const key of client.filter(key => env[key] === undefined)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'is required with the other OIDC settings'
+        })
+      }
     }
     if (env.NOTIFICATIONS_EXCHANGE === env.AMQP_EXCHANGE) {
       ctx.addIssue({
