@@ -1,0 +1,353 @@
+{
+  "slug": "chatng",
+  "name": "Chat",
+  "twake_notifications": {
+    "source": "twake://chat",
+    "types": [
+      {
+        "type": "com.twake.chat.message.created.v1",
+        "reasons": [
+          "direct"
+        ],
+        "description": "A message in a direct room. The other person gets reason direct.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "message"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000019",
+          "source": "twake://chat",
+          "type": "com.twake.chat.message.created.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "message",
+              "id": "$mXqZ7Yw3:example.com",
+              "container": {
+                "kind": "direct",
+                "id": "!aBcDeF:example.com"
+              }
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "direct"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.chat.message.mentioned.v1",
+        "reasons": [
+          "mentioned"
+        ],
+        "description": "A message mentions room members, reason mentioned. Provisional: ADR 077 asks whether tom-bridge publishes the mentions of Chat instead.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "message"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000020",
+          "source": "twake://chat",
+          "type": "com.twake.chat.message.mentioned.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "message",
+              "id": "$mXqZ7Yw3:example.com",
+              "container": {
+                "kind": "room",
+                "id": "!aBcDeF:example.com"
+              }
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "mentioned"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.chat.room.invited.v1",
+        "reasons": [
+          "invited"
+        ],
+        "description": "A person was invited to a room, reason invited.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "room"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000021",
+          "source": "twake://chat",
+          "type": "com.twake.chat.room.invited.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "room",
+              "id": "!aBcDeF:example.com",
+              "title": "Launch"
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "invited"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.chat.room.read.v1",
+        "reasons": [],
+        "description": "A person read a room up to an event. Every notification of that room up to that event is read.",
+        "data": {
+          "type": "object",
+          "required": [
+            "user",
+            "object",
+            "read_at"
+          ],
+          "properties": {
+            "user": {
+              "$ref": "cloudevent.schema.json#/$defs/person"
+            },
+            "object": {
+              "$ref": "cloudevent.schema.json#/$defs/object"
+            },
+            "read_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000023",
+          "source": "twake://chat",
+          "type": "com.twake.chat.room.read.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "data": {
+            "user": {
+              "nickname": "bob",
+              "email": "bob@example.com"
+            },
+            "object": {
+              "type": "message",
+              "id": "$mXqZ7Yw3:example.com",
+              "container": {
+                "kind": "room",
+                "id": "!aBcDeF:example.com"
+              }
+            },
+            "read_at": "2026-12-10T09:10:00Z"
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "key": "chatng.message.direct",
+        "facts": [
+          {
+            "type": "com.twake.chat.message.created.v1",
+            "reason": "direct"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.chatng.message.direct.label",
+        "title": "notifications.chatng.message.direct.title",
+        "redirect": "/rooms/{object.container.id}?event={object.id}"
+      },
+      {
+        "key": "chatng.message.mentioned",
+        "facts": [
+          {
+            "type": "com.twake.chat.message.mentioned.v1",
+            "reason": "mentioned"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.chatng.message.mentioned.label",
+        "title": "notifications.chatng.message.mentioned.title",
+        "redirect": "/rooms/{object.container.id}?event={object.id}"
+      },
+      {
+        "key": "chatng.room.invited",
+        "facts": [
+          {
+            "type": "com.twake.chat.room.invited.v1",
+            "reason": "invited"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.chatng.room.invited.label",
+        "title": "notifications.chatng.room.invited.title",
+        "redirect": "/rooms/{object.id}"
+      }
+    ]
+  },
+  "locales": {
+    "en": {
+      "twake_notifications": {
+        "notifications.chatng.message.direct.label": "Direct messages",
+        "notifications.chatng.message.direct.title": "{actor} sent you a message",
+        "notifications.chatng.message.mentioned.label": "Mentions",
+        "notifications.chatng.message.mentioned.title": "{actor} mentioned you",
+        "notifications.chatng.room.invited.label": "Invitations to a room",
+        "notifications.chatng.room.invited.title": "{actor} invited you to {object}"
+      }
+    }
+  }
+}

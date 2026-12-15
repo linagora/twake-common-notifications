@@ -1,0 +1,532 @@
+{
+  "slug": "space",
+  "name": "Space",
+  "twake_notifications": {
+    "source": "twake://space",
+    "types": [
+      {
+        "type": "com.twake.space.member.added.v1",
+        "reasons": [
+          "member"
+        ],
+        "description": "A person was added to a space, reason member.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "space"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000012",
+          "source": "twake://space",
+          "type": "com.twake.space.member.added.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "space",
+              "id": "c0ffee00-0000-4000-8000-000000000031",
+              "title": "Marketing"
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "member"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.space.member.role_changed.v1",
+        "reasons": [
+          "member"
+        ],
+        "description": "The role of a member in a space changed, reason member.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "space"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000013",
+          "source": "twake://space",
+          "type": "com.twake.space.member.role_changed.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "space",
+              "id": "c0ffee00-0000-4000-8000-000000000031",
+              "title": "Marketing"
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "member"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.space.post.approval_requested.v1",
+        "reasons": [
+          "approval"
+        ],
+        "description": "A post waits for the approval of the admins of its space, reason approval.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "space"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "post"
+                    },
+                    "space": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000011",
+          "source": "twake://space",
+          "type": "com.twake.space.post.approval_requested.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "post",
+              "id": "5d6e7f80-0000-4000-8000-000000000030",
+              "title": "Marketing",
+              "space": {
+                "id": "c0ffee00-0000-4000-8000-000000000031",
+                "name": "Marketing"
+              }
+            },
+            "preview": "New event: team lunch on Friday",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "approval"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.space.post.mentioned.v1",
+        "reasons": [
+          "mentioned"
+        ],
+        "description": "A member was mentioned in a post or a message of a space feed. One event per mentioned member, reason mentioned.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "space"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "post"
+                    },
+                    "space": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000010",
+          "source": "twake://space",
+          "type": "com.twake.space.post.mentioned.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "post",
+              "id": "5d6e7f80-0000-4000-8000-000000000030",
+              "title": "Marketing",
+              "space": {
+                "id": "c0ffee00-0000-4000-8000-000000000031",
+                "name": "Marketing"
+              }
+            },
+            "preview": "Can you share the launch plan here?",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "mentioned"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.space.suggestion.created.v1",
+        "reasons": [
+          "suggested"
+        ],
+        "description": "The assistant suggests something to a person, reason suggested.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "suggestion"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000014",
+          "source": "twake://space",
+          "type": "com.twake.space.suggestion.created.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "data": {
+            "object": {
+              "type": "suggestion",
+              "id": "e1e2e3e4-0000-4000-8000-000000000032",
+              "title": "Create a space for the launch"
+            },
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "reason": "suggested"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "key": "space.post.mentioned",
+        "facts": [
+          {
+            "type": "com.twake.space.post.mentioned.v1",
+            "reason": "mentioned"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.space.post.mentioned.label",
+        "title": "notifications.space.post.mentioned.title",
+        "redirect": "/spaces/{object.space.id}/feed"
+      },
+      {
+        "key": "space.member.added",
+        "facts": [
+          {
+            "type": "com.twake.space.member.added.v1",
+            "reason": "member"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.space.member.added.label",
+        "title": "notifications.space.member.added.title",
+        "redirect": "/spaces/{object.id}"
+      },
+      {
+        "key": "space.post.approval_requested",
+        "facts": [
+          {
+            "type": "com.twake.space.post.approval_requested.v1",
+            "reason": "approval"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.space.post.approval_requested.label",
+        "title": "notifications.space.post.approval_requested.title",
+        "redirect": "/spaces/{object.space.id}/feed"
+      },
+      {
+        "key": "space.assistant.suggestion",
+        "facts": [
+          {
+            "type": "com.twake.space.suggestion.created.v1",
+            "reason": "suggested"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.space.assistant.suggestion.label",
+        "title": "notifications.space.assistant.suggestion.title",
+        "redirect": "/"
+      },
+      {
+        "key": "space.member.role_changed",
+        "facts": [
+          {
+            "type": "com.twake.space.member.role_changed.v1",
+            "reason": "member"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": false
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.space.member.role_changed.label",
+        "title": "notifications.space.member.role_changed.title",
+        "redirect": "/spaces/{object.id}"
+      }
+    ]
+  },
+  "locales": {
+    "en": {
+      "twake_notifications": {
+        "notifications.space.assistant.suggestion.label": "Assistant suggestions",
+        "notifications.space.assistant.suggestion.title": "Suggestion: {object}",
+        "notifications.space.member.added.label": "Added to a space",
+        "notifications.space.member.added.title": "{actor} added you to {object}",
+        "notifications.space.member.role_changed.label": "Changes to my role in a space",
+        "notifications.space.member.role_changed.title": "{actor} changed your role in {object}",
+        "notifications.space.post.approval_requested.label": "Approval requests",
+        "notifications.space.post.approval_requested.title": "{actor} asks for approval in {object}",
+        "notifications.space.post.mentioned.label": "Mentions",
+        "notifications.space.post.mentioned.title": "{actor} mentioned you in {object}"
+      }
+    }
+  }
+}

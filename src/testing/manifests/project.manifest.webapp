@@ -1,0 +1,1189 @@
+{
+  "slug": "project",
+  "name": "Project",
+  "twake_notifications": {
+    "source": "twake://tasks",
+    "types": [
+      {
+        "type": "com.twake.tasks.notification.read.v1",
+        "reasons": [],
+        "description": "A person read a notification in Project.",
+        "data": {
+          "type": "object",
+          "required": [
+            "user",
+            "origin_ref",
+            "read_at"
+          ],
+          "properties": {
+            "user": {
+              "$ref": "cloudevent.schema.json#/$defs/person"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "read_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000022",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.notification.read.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "data": {
+            "user": {
+              "nickname": "bob",
+              "email": "bob@example.com"
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "read_at": "2026-12-10T09:10:00Z"
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.project.invited.v1",
+        "reasons": [
+          "invited"
+        ],
+        "description": "A person was invited to a project. That person gets reason invited.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "properties": {
+                    "type": {
+                      "const": "project"
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000009",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.project.invited.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "project",
+              "id": "a1b2c3d4-0000-4000-8000-000000000020",
+              "title": "Website redesign",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000043",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "invited"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.assigned.v1",
+        "reasons": [
+          "assigned",
+          "following"
+        ],
+        "description": "A person was assigned to a task. The assignee gets reason assigned, the followers following.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000001",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.assigned.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "assigned"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.commented.v1",
+        "reasons": [
+          "mentioned",
+          "following"
+        ],
+        "description": "A comment was posted on a task. Each mentioned member gets reason mentioned, the followers following.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000003",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.commented.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "mentioned"
+              }
+            ],
+            "preview": "Can you check the new header before Friday?"
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.completed.v1",
+        "reasons": [
+          "following"
+        ],
+        "description": "A task was completed. The followers get reason following.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000005",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.completed.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "following"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.due.v1",
+        "reasons": [
+          "assigned"
+        ],
+        "description": "A task is due today. The assignees get reason assigned. Published once per task and day.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000008",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.due.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "assigned"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.reminded.v1",
+        "reasons": [
+          "reminder"
+        ],
+        "description": "A reminder a person set on a task is due. That person gets reason reminder.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000007",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.reminded.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "reminder"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.reopened.v1",
+        "reasons": [
+          "following"
+        ],
+        "description": "A completed task was reopened. The followers get reason following.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000006",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.reopened.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "following"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.unassigned.v1",
+        "reasons": [
+          "unassigned",
+          "following"
+        ],
+        "description": "A person was removed from a task. That person gets reason unassigned, the followers following.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000002",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.unassigned.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "unassigned"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "com.twake.tasks.task.updated.v1",
+        "reasons": [
+          "following"
+        ],
+        "description": "The status, due date or another field of a task changed. The followers get reason following.",
+        "data": {
+          "type": "object",
+          "required": [
+            "object"
+          ],
+          "properties": {
+            "object": {
+              "allOf": [
+                {
+                  "$ref": "cloudevent.schema.json#/$defs/object"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "key",
+                    "board"
+                  ],
+                  "properties": {
+                    "type": {
+                      "const": "task"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "board": {
+                      "type": "object",
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "preview": {
+              "$ref": "cloudevent.schema.json#/$defs/preview"
+            },
+            "origin_ref": {
+              "$ref": "cloudevent.schema.json#/$defs/origin_ref"
+            },
+            "actions": {
+              "type": "array",
+              "maxItems": 2,
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/action"
+              }
+            },
+            "recipients": {
+              "type": "array",
+              "items": {
+                "$ref": "cloudevent.schema.json#/$defs/recipient"
+              }
+            }
+          }
+        },
+        "example": {
+          "specversion": "1.0",
+          "id": "0193b2c1-7c1e-7000-8000-000000000004",
+          "source": "twake://tasks",
+          "type": "com.twake.tasks.task.updated.v1",
+          "time": "2026-12-10T09:00:00Z",
+          "twakeorg": "acme123",
+          "twakeactorid": "6f1c1b5e-0000-4000-8000-000000000001",
+          "twakeactor": "alice@example.com",
+          "twakeactornickname": "alice",
+          "data": {
+            "object": {
+              "type": "task",
+              "id": "4c2d1e0f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+              "key": "WEB-12",
+              "title": "Update onboarding flow wireframes",
+              "board": {
+                "id": "b7e2c9a1-0000-4000-8000-000000000010",
+                "name": "Website"
+              },
+              "container": {
+                "kind": "project",
+                "id": "a1b2c3d4-0000-4000-8000-000000000020"
+              }
+            },
+            "origin_ref": "9e8d7c6b-0000-4000-8000-000000000042",
+            "recipients": [
+              {
+                "nickname": "bob",
+                "email": "bob@example.com",
+                "uuid": "6f1c1b5e-0000-4000-8000-000000000002",
+                "reason": "following"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "events": [
+      {
+        "key": "project.task.assigned",
+        "facts": [
+          {
+            "type": "com.twake.tasks.task.assigned.v1",
+            "reason": "assigned"
+          },
+          {
+            "type": "com.twake.tasks.task.unassigned.v1",
+            "reason": "unassigned",
+            "title": "notifications.project.task.assigned.title_removed"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.project.task.assigned.label",
+        "title": "notifications.project.task.assigned.title",
+        "redirect": "/boards/{object.board.id}?task={object.key}"
+      },
+      {
+        "key": "project.task.mentioned",
+        "facts": [
+          {
+            "type": "com.twake.tasks.task.commented.v1",
+            "reason": "mentioned"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.project.task.mentioned.label",
+        "title": "notifications.project.task.mentioned.title",
+        "redirect": "/boards/{object.board.id}?task={object.key}"
+      },
+      {
+        "key": "project.task.reminder",
+        "facts": [
+          {
+            "type": "com.twake.tasks.task.reminded.v1",
+            "reason": "reminder"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.project.task.reminder.label",
+        "title": "notifications.project.task.reminder.title",
+        "redirect": "/boards/{object.board.id}?task={object.key}"
+      },
+      {
+        "key": "project.task.changed",
+        "facts": [
+          {
+            "type": "com.twake.tasks.task.updated.v1",
+            "reason": "following"
+          },
+          {
+            "type": "com.twake.tasks.task.completed.v1",
+            "reason": "following",
+            "title": "notifications.project.task.changed.title_completed"
+          },
+          {
+            "type": "com.twake.tasks.task.reopened.v1",
+            "reason": "following",
+            "title": "notifications.project.task.changed.title_reopened"
+          },
+          {
+            "type": "com.twake.tasks.task.assigned.v1",
+            "reason": "following"
+          },
+          {
+            "type": "com.twake.tasks.task.unassigned.v1",
+            "reason": "following"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": false
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.project.task.changed.label",
+        "description": "notifications.project.task.changed.description",
+        "title": "notifications.project.task.changed.title",
+        "redirect": "/boards/{object.board.id}?task={object.key}"
+      },
+      {
+        "key": "project.task.comment_followed",
+        "facts": [
+          {
+            "type": "com.twake.tasks.task.commented.v1",
+            "reason": "following"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true,
+            "frequencies": [
+              "instant",
+              "daily"
+            ],
+            "default_frequency": "instant"
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.project.task.comment_followed.label",
+        "title": "notifications.project.task.comment_followed.title",
+        "redirect": "/boards/{object.board.id}?task={object.key}"
+      },
+      {
+        "key": "project.task.due",
+        "facts": [
+          {
+            "type": "com.twake.tasks.task.due.v1",
+            "reason": "assigned"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          }
+        },
+        "can_turn_off": true,
+        "priority": "normal",
+        "label": "notifications.project.task.due.label",
+        "title": "notifications.project.task.due.title",
+        "redirect": "/boards/{object.board.id}?task={object.key}"
+      },
+      {
+        "key": "project.project.invited",
+        "facts": [
+          {
+            "type": "com.twake.tasks.project.invited.v1",
+            "reason": "invited"
+          }
+        ],
+        "channels": {
+          "in_app": {
+            "default": true
+          },
+          "mail": {
+            "default": true
+          }
+        },
+        "can_turn_off": false,
+        "priority": "normal",
+        "label": "notifications.project.project.invited.label",
+        "description": "notifications.project.project.invited.description",
+        "title": "notifications.project.project.invited.title",
+        "redirect": "/boards/{object.board.id}"
+      }
+    ]
+  },
+  "locales": {
+    "en": {
+      "twake_notifications": {
+        "notifications.project.project.invited.description": "Invitations are always sent immediately",
+        "notifications.project.project.invited.label": "Invitations to a project",
+        "notifications.project.project.invited.title": "{actor} invited you to {object}",
+        "notifications.project.task.assigned.label": "Assigned or removed from a task",
+        "notifications.project.task.assigned.title": "{actor} assigned you to {object}",
+        "notifications.project.task.assigned.title_removed": "{actor} removed you from {object}",
+        "notifications.project.task.changed.description": "Status, due date and assignees",
+        "notifications.project.task.changed.label": "Changes to tasks I follow",
+        "notifications.project.task.changed.title": "{actor} changed {object}",
+        "notifications.project.task.changed.title_completed": "{actor} completed {object}",
+        "notifications.project.task.changed.title_reopened": "{actor} reopened {object}",
+        "notifications.project.task.comment_followed.label": "Comments on tasks I follow",
+        "notifications.project.task.comment_followed.title": "{actor} commented on {object}",
+        "notifications.project.task.due.label": "Tasks due today",
+        "notifications.project.task.due.title": "{object} is due today",
+        "notifications.project.task.mentioned.label": "Mentioned in a comment",
+        "notifications.project.task.mentioned.title": "{actor} mentioned you in {object}",
+        "notifications.project.task.reminder.label": "My reminders",
+        "notifications.project.task.reminder.title": "Reminder: {object}"
+      }
+    }
+  }
+}

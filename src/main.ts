@@ -1,0 +1,97 @@
+import * as Sentry from '@sentry/node'
+import { createServer, handleSignals } from '@linagora/twake-node-server'
+import { createDb } from '@linagora/twake-node-server/postgres'
+import { pino } from 'pino'
+import postgres from 'postgres'
+import { loadConfig } from './config.ts'
+import { createRelay, pendingEvents } from './events/outbox.ts'
+import { consumerAlive, consumerStats, startConsumer } from './infra/amqp.ts'
+import { assertRowLevelSecurity, migrate } from './infra/db.ts'
+import { registerMetrics } from './infra/metrics.ts'
+import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
+
+const SHUTDOWN_DEADLINE_MS = 25_000
+const SWEEP_EVERY_MS = 60_000
+
+const config = loadConfig()
+const logger = pino({ level: config.LOG_LEVEL })
+const lifecycle = handleSignals({
+  log: logger,
+  deadlineMs: SHUTDOWN_DEADLINE_MS
+})
+
+logger.warn(
+  'the AMQP user-id is not checked yet: a fact is trusted on its source alone'
+)
+
+if (config.MIGRATE_ON_START) {
+  // postgres.js resolves the user as it would to connect, PGUSER included,
+  // and opens no connection until a query.
+  const serving = postgres(config.DATABASE_URL)
+  const servingRole = serving.options.user
+  await serving.end()
+  await migrate(config.DATABASE_MIGRATION_URL, servingRole, logger)
+}
+const { sql, db } = createDb(config.DATABASE_URL, {
+  log: logger,
+  poolMax: config.DATABASE_POOL_MAX
+})
+await assertRowLevelSecurity(sql, logger)
+
+const consumer = consumerStats()
+let accepting = false
+let isAlive = () => true
+
+const server = createServer({
+  logger,
+  isReady: async () =>
+    accepting && consumer.isSubscribed() && (await sql`select 1`).length === 1,
+  isAlive: () => isAlive()
+})
+await server.listen({ host: config.HTTP_HOST, port: config.HTTP_PORT })
+const metrics = createServer({ logger, isReady: () => Promise.resolve(true) })
+registerMetrics(metrics, { consumer, outboxPending: () => pendingEvents(db) })
+await metrics.listen({ host: config.HTTP_HOST, port: config.METRICS_PORT })
+
+const client = await startConsumer(config, logger, consumer, [
+  {
+    exchange: config.AMQP_EXCHANGE,
+    routingKeys: ['#'],
+    passive: true,
+    handle: factHandler({ db })
+  }
+])
+const sweeper = setInterval(() => {
+  const before = new Date(Date.now() - config.INBOX_RETENTION_HOURS * 3_600_000)
+  forgetSeenEvents(db, before).catch((error: unknown) => {
+    logger.error({ err: error }, 'the sweep failed')
+  })
+}, SWEEP_EVERY_MS)
+const relay = createRelay({
+  db,
+  logger,
+  publish: (routingKey, event, messageId) =>
+    // One attempt: the relay holds its lock and transaction while it
+    // publishes, and its next run retries.
+    client.publish(config.NOTIFICATIONS_EXCHANGE, routingKey, event, {
+      messageId,
+      maxAttempts: 1
+    })
+})
+const stopRelay = relay.start(config.OUTBOX_POLL_MS)
+isAlive = consumerAlive(client, consumer)
+accepting = true
+logger.info(
+  { queue: config.AMQP_QUEUE, exchange: config.AMQP_EXCHANGE },
+  'consuming from RabbitMQ'
+)
+
+lifecycle.started(async () => {
+  accepting = false
+  clearInterval(sweeper)
+  await stopRelay()
+  await client.close()
+  await Promise.all([server.close(), metrics.close()])
+  await sql.end()
+  await Sentry.flush(2000)
+})
