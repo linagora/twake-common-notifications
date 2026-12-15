@@ -1,0 +1,2 @@
+CREATE INDEX "notifications_archived" ON "notifications" ("archived_at") WHERE "archived_at" is not null;--> statement-breakpoint
+CREATE INDEX "notifications_untouched" ON "notifications" ("updated_at") WHERE "archived_at" is null;

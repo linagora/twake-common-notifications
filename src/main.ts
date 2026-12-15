@@ -8,10 +8,20 @@ import { createRelay, pendingEvents } from './events/outbox.ts'
 import { consumerAlive, consumerStats, startConsumer } from './infra/amqp.ts'
 import { assertRowLevelSecurity, migrate } from './infra/db.ts'
 import { registerMetrics } from './infra/metrics.ts'
+import { accountHandler, accountSources } from './modules/accounts/accounts.ts'
+import {
+  createManifestStore,
+  loadManifests
+} from './modules/catalogue/manifests.ts'
+import { createLive } from './modules/live/live.ts'
+import { settingsHandler } from './modules/people/people.ts'
 import { factHandler, forgetSeenEvents } from './modules/facts/facts.ts'
+import { purgeNotifications } from './modules/notifications/purge.ts'
+import { readHandler } from './modules/notifications/reads.ts'
 
 const SHUTDOWN_DEADLINE_MS = 25_000
 const SWEEP_EVERY_MS = 60_000
+const PURGE_EVERY_MS = 3_600_000
 
 const config = loadConfig()
 const logger = pino({ level: config.LOG_LEVEL })
@@ -38,6 +48,17 @@ const { sql, db } = createDb(config.DATABASE_URL, {
 })
 await assertRowLevelSecurity(sql, logger)
 
+const catalogue = createManifestStore(
+  config.MANIFESTS_DIR === undefined
+    ? {
+        registryUrl: config.REGISTRY_URL,
+        channel: config.REGISTRY_CHANNEL,
+        apps: config.REGISTRY_APPS ?? []
+      }
+    : { dir: config.MANIFESTS_DIR },
+  logger
+)
+const live = createLive()
 const consumer = consumerStats()
 let accepting = false
 let isAlive = () => true
@@ -50,16 +71,52 @@ const server = createServer({
 })
 await server.listen({ host: config.HTTP_HOST, port: config.HTTP_PORT })
 const metrics = createServer({ logger, isReady: () => Promise.resolve(true) })
-registerMetrics(metrics, { consumer, outboxPending: () => pendingEvents(db) })
+const skippedRecipients = new Map<string, number>()
+registerMetrics(metrics, {
+  consumer,
+  outboxPending: () => pendingEvents(db),
+  manifestStates: () => catalogue.states(),
+  skippedRecipients
+})
 await metrics.listen({ host: config.HTTP_HOST, port: config.METRICS_PORT })
 
+// Facts are not consumed before the manifests are known: a fact of an app
+// whose manifest is not loaded yet would notify nobody.
+await loadManifests(catalogue, logger)
+const stopManifests = catalogue.watch(config.REGISTRY_REFRESH_SECONDS * 1000)
 const client = await startConsumer(config, logger, consumer, [
   {
     exchange: config.AMQP_EXCHANGE,
     routingKeys: ['#'],
     passive: true,
-    handle: factHandler({ db })
-  }
+    handle: factHandler({
+      db,
+      catalogue,
+      live,
+      skipped: (app, count) => {
+        skippedRecipients.set(app, (skippedRecipients.get(app) ?? 0) + count)
+      }
+    })
+  },
+  {
+    // The service owns this exchange: it declares it.
+    exchange: config.NOTIFICATIONS_EXCHANGE,
+    routingKeys: ['com.twake.*.*.read.v1'],
+    passive: false,
+    handle: readHandler({ db, live })
+  },
+  ...accountSources(config, accountHandler({ db, logger })),
+  ...(config.SETTINGS_EXCHANGE === undefined
+    ? []
+    : [
+        {
+          // Common settings owns it.
+          exchange: config.SETTINGS_EXCHANGE,
+          routingKeys: ['user.settings.updated'] as const,
+          passive: true,
+          handle: settingsHandler({ db })
+        }
+      ])
 ])
 const sweeper = setInterval(() => {
   const before = new Date(Date.now() - config.INBOX_RETENTION_HOURS * 3_600_000)
@@ -67,6 +124,16 @@ const sweeper = setInterval(() => {
     logger.error({ err: error }, 'the sweep failed')
   })
 }, SWEEP_EVERY_MS)
+const purger = setInterval(() => {
+  purgeNotifications(db).then(
+    purged => {
+      if (purged > 0) logger.info({ purged }, 'purged notifications')
+    },
+    (error: unknown) => {
+      logger.error({ err: error }, 'the purge failed')
+    }
+  )
+}, PURGE_EVERY_MS)
 const relay = createRelay({
   db,
   logger,
@@ -79,6 +146,7 @@ const relay = createRelay({
     })
 })
 const stopRelay = relay.start(config.OUTBOX_POLL_MS)
+await live.connect(client, config.LIVE_EXCHANGE, logger)
 isAlive = consumerAlive(client, consumer)
 accepting = true
 logger.info(
@@ -89,6 +157,8 @@ logger.info(
 lifecycle.started(async () => {
   accepting = false
   clearInterval(sweeper)
+  clearInterval(purger)
+  stopManifests()
   await stopRelay()
   await client.close()
   await Promise.all([server.close(), metrics.close()])

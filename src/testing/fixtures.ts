@@ -1,5 +1,12 @@
-export const ACTOR = '6f1c1b5e-0000-4000-8000-000000000001'
-export const ASSIGNEE = '6f1c1b5e-0000-4000-8000-000000000002'
+// People are named as common settings names them (ADR 077).
+export const ACTOR = { nickname: 'alice', email: 'alice@example.com' }
+export const ASSIGNEE = { nickname: 'bob', email: 'bob@example.com' }
+
+/** The person of a recipient or caller, as the database keeps it. */
+export const person = (who: { nickname: string; email: string }) => ({
+  nickname: who.nickname,
+  email: who.email
+})
 
 export const taskAssigned = {
   specversion: '1.0',
@@ -8,8 +15,8 @@ export const taskAssigned = {
   type: 'com.twake.tasks.task.assigned.v1',
   time: '2026-12-10T09:00:00Z',
   twakeorg: 'acme123',
-  twakeactorid: ACTOR,
-  twakeactor: 'alice@example.com',
+  twakeactor: ACTOR.email,
+  twakeactornickname: ACTOR.nickname,
   data: {
     object: {
       type: 'task',
@@ -19,6 +26,6 @@ export const taskAssigned = {
       board: { id: 'b7e2c9a1-0000-4000-8000-000000000010' }
     },
     origin_ref: '9e8d7c6b-0000-4000-8000-000000000042',
-    recipients: [{ uuid: ASSIGNEE, reason: 'assigned' }]
+    recipients: [{ ...ASSIGNEE, reason: 'assigned' }]
   }
 }

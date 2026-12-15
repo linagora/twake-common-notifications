@@ -78,6 +78,11 @@ describe('buildCatalogue', () => {
     ).toBe('notifications.project.task.assigned.title_removed')
   })
 
+  it('knows the sources the manifests declare', () => {
+    expect(catalogue().declares('twake://tasks')).toBe(true)
+    expect(catalogue().declares('twake://chat')).toBe(false)
+  })
+
   it('finds nothing for a type and reason no event lists', () => {
     expect(
       catalogue().eventOf('com.twake.tasks.task.assigned.v1', 'following')
